@@ -70,10 +70,15 @@ const pageQuery = ({ offset, limit }: Paging) =>
 export const taskClient = {
   async inbox(paging: Paging, filters: InboxFilters, signal?: AbortSignal) {
     const query = pageQuery(paging)
-    for (const [name, value] of Object.entries(filters)) query.set(name, value)
-    const page = await request<InboxPage>(`/tasks/inbox?${query}`, { signal })
+    query.set('display', 'true')
+    const { queue, ...applied } = filters
+    for (const [name, value] of Object.entries(applied)) query.set(name, value)
+    const page = await request<InboxPage>(
+      `/tasks/${queue === 'completed' ? 'completed' : 'inbox'}?${query}`,
+      { signal },
+    )
     if (
-      Object.entries(filters).some(
+      Object.entries(applied).some(
         ([name, value]) => String(page.applied_filters?.[name]) !== value,
       )
     )
@@ -93,7 +98,7 @@ export const taskClient = {
     return count
   },
   task: (id: unknown, signal?: AbortSignal) =>
-    request<TaskDetail>(`/tasks/${requireId(id)}`, { signal }),
+    request<TaskDetail>(`/tasks/${requireId(id)}?display=true`, { signal }),
   setStatus: (id: unknown, status: TaskStatus) =>
     request<TaskDetail>(`/tasks/${requireId(id)}/status`, {
       method: 'PATCH',
@@ -105,11 +110,24 @@ export const taskClient = {
       `/tasks/sources/${requireId(sourceId)}/workflows?${pageQuery(paging)}`,
       { signal },
     ),
+  browseWorkflows: (
+    source: string | undefined,
+    search: string,
+    paging: Paging,
+    signal?: AbortSignal,
+  ) => {
+    const query = pageQuery(paging)
+    if (source) query.set('source', source)
+    if (search) query.set('search', search)
+    return request<Page<Workflow>>('/tasks/workflows?' + query, { signal })
+  },
   workflow: (id: unknown, signal?: AbortSignal) =>
-    request<Workflow>(`/tasks/workflows/${requireId(id)}`, { signal }),
+    request<Workflow>(`/tasks/workflows/${requireId(id)}?display=true`, {
+      signal,
+    }),
   workflowTasks: (id: unknown, paging: Paging, signal?: AbortSignal) =>
     request<Page<Task>>(
-      `/tasks/workflows/${requireId(id)}/tasks?${pageQuery(paging)}`,
+      `/tasks/workflows/${requireId(id)}/tasks?${pageQuery(paging)}&display=true`,
       { signal },
     ),
   review: (id: unknown, signal?: AbortSignal) =>

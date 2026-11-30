@@ -54,7 +54,7 @@ export function TaskActions({
         invalidates: [],
         successNotification: () => ({
           type: 'success',
-          message: `Task #${task.id} · ${label(status)}`,
+          message: `Task status updated · ${label(status)}`,
         }),
         errorNotification: (error) => ({
           type: 'error',
@@ -105,12 +105,14 @@ export function TaskActions({
     }
     const prompt =
       review && status === 'completed'
-        ? `Complete review #${task.id}?`
+        ? 'Complete this review?'
         : status === 'failed'
-          ? `Mark task #${task.id} as failed?`
-          : `${status === 'cancelled' ? 'Cancel' : 'Complete'} task #${task.id}?`
+          ? 'Mark this task as failed?'
+          : `${status === 'cancelled' ? 'Cancel' : 'Complete'} this task?`
     modal.confirm({
       title: prompt,
+      content:
+        'This action records the task status. Canonical values are edited separately.',
       okText: actionTitle(status),
       cancelText: 'Go back',
       okButtonProps: { danger: action.danger },

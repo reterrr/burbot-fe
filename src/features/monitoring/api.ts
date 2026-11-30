@@ -5,9 +5,14 @@ import type {
   TaskStatus,
   WorkflowStatus,
 } from '../tasks/api/contracts'
-import type { ReviewSnapshot, SnapshotArchive } from '../tasks/api/review-contracts'
+import type {
+  ReviewSnapshot,
+  SnapshotArchive,
+} from '../tasks/api/review-contracts'
 import { requestBackend } from '../tasks/api/task-client'
 import type { BusinessField, BusinessValueContext } from './display-contracts'
+
+import type { Identity } from '../business/identity'
 
 export const monitoringQueryKey = ['monitoring-workspace'] as const
 
@@ -77,6 +82,18 @@ type ChangeStatus =
   | 'CONTENT_AND_STRUCTURE_CHANGED'
 
 export interface Check {
+  fieldEvaluationCount?: number | null
+  failure?: {
+    category: string
+    code?: string | null
+    step: string | null
+    explanation: string
+    exactCauseAvailable: boolean
+    lastSuccessfulStep: string | null
+    attempts: number
+    processingAttempts: number
+    action: string
+  } | null
   id: string
   status: 'completed' | 'failed'
   checkedAt: string
@@ -94,6 +111,7 @@ export interface Source {
 }
 
 export interface AttentionSource extends Source {
+  associatedObjects?: Identity[]
   lastCheck: Check | null
   counts: Record<
     | 'problems'
@@ -139,6 +157,8 @@ export interface TrackedField extends BusinessValueContext {
 }
 
 export interface SourceReview {
+  checkTasks?: Page<MonitoringTask> | null
+  associatedObjects?: Identity[]
   id: number
   source: Source
   latestCheck: Check | null
@@ -149,7 +169,7 @@ export interface SourceReview {
   earlierTasks: Page<MonitoringTask>
 }
 
-export interface ObjectReviewName {
+export interface ObjectReviewName extends Identity {
   id: number
   name: string | null
   code: string | null
@@ -167,7 +187,10 @@ export interface ObjectInboxItem {
   severity: AttentionSource['severity']
 }
 
-export interface ObjectFinding {
+export interface ObjectFinding extends BusinessValueContext {
+  previousEvidence: TrackedField['previousEvidence']
+  currentEvidence: TrackedField['currentEvidence']
+  previousObservationId: number | null
   businessField: BusinessField
   businessObjectFieldId: number
   selectorUuid: string
@@ -207,9 +230,33 @@ const read = <T>(path: string, signal?: AbortSignal) =>
   requestBackend<T>(path, { signal, cache: 'no-store' })
 
 export const monitoringApi = {
-  objects: (offset: number, limit: number, signal?: AbortSignal) =>
+  workflowChecks: (ids: number[], signal?: AbortSignal) => {
+    const params = new URLSearchParams()
+    for (const id of ids) params.append('ids', String(id))
+    return read<Record<string, Check>>(
+      '/monitoring/workflow-checks?' + params,
+      signal,
+    )
+  },
+  checks: (
+    issue: string,
+    search: string,
+    offset: number,
+    signal?: AbortSignal,
+  ) =>
+    read<Page<Check & { source: Source }>>(
+      '/monitoring/checks?' +
+        new URLSearchParams({
+          issue,
+          search,
+          offset: String(offset),
+          limit: '20',
+        }),
+      signal,
+    ),
+  objects: (offset: number, limit: number, signal?: AbortSignal, search = '') =>
     read<Page<ObjectInboxItem>>(
-      `/monitoring/objects?offset=${offset}&limit=${limit}`,
+      `/monitoring/objects?offset=${offset}&limit=${limit}&search=${encodeURIComponent(search)}`,
       signal,
     ),
   object: (
@@ -247,6 +294,7 @@ export const monitoringApi = {
   ) => {
     const query = new URLSearchParams({
       search: params.search,
+      businessSearch: 'true',
       sort: params.sort,
       includeAll: String(params.includeAll),
       offset: String(params.offset),

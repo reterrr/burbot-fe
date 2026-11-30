@@ -8,7 +8,6 @@ import {
   Pagination,
   Select,
   Space,
-  Tag,
   Typography,
 } from 'antd'
 import { ArrowUpRight, RefreshCw } from 'lucide-react'
@@ -18,7 +17,6 @@ import {
   RequestFailure,
   TaskHeader,
   TaskLoading,
-  Timestamp,
 } from '../tasks/components/TaskPresentation'
 import type { AttentionSource, Issue, Sort } from './api'
 import {
@@ -27,8 +25,8 @@ import {
   monitoringApi,
   monitoringQueryKey,
 } from './api'
-import { sourceDomain, sourceTitle } from './presentation'
-import { CheckTag } from './StatusTags'
+import { RelatedObjects, SourceIdentity } from '../business/Identity'
+import { CheckSummary } from '../business/CheckSummary'
 
 const pageSize = 20
 const counters = {
@@ -41,37 +39,22 @@ const counters = {
   unchanged: 'Unchanged',
 } as const
 
-const priorities = {
-  high: { text: 'High attention', color: 'red' },
-  normal: { text: 'Normal attention', color: 'gold' },
-  informational: { text: 'Informational', color: 'blue' },
-}
-
 type Filters = { search: string; issue?: Issue; sort: Sort }
 
 function SourceItem({ source }: { source: AttentionSource }) {
-  const priority = priorities[source.severity]
-  const domain = sourceDomain(source)
+  const evaluated = source.lastCheck?.fieldEvaluationCount
+  const hasResults =
+    evaluated != null
+      ? evaluated > 0
+      : Object.values(source.counts).some((count) => count > 0)
   return (
     <Card size="small" className="monitoring-source-item">
       <div className="monitoring-source-row">
         <div className="monitoring-source-heading">
-          <Typography.Title level={3}>{sourceTitle(source)}</Typography.Title>
-          <div className="monitoring-context">
-            <span>Source #{source.id}</span>
-            {domain && source.name && <span>{domain}</span>}
-            <CheckTag check={source.lastCheck} />
-            {source.lastCheck && (
-              <span>
-                Last checked <Timestamp value={source.lastCheck.checkedAt} />
-              </span>
-            )}
-          </div>
-          {source.url && (
-            <Typography.Text type="secondary" className="monitoring-url">
-              {source.url}
-            </Typography.Text>
-          )}
+          <Typography.Title level={3}>
+            <SourceIdentity source={source} />
+          </Typography.Title>
+          <RelatedObjects objects={source.associatedObjects} />
         </div>
         <Link
           className="monitoring-open"
@@ -80,36 +63,42 @@ function SourceItem({ source }: { source: AttentionSource }) {
           Open source review <ArrowUpRight size={15} aria-hidden />
         </Link>
       </div>
+      <CheckSummary check={source.lastCheck} />
       <div className="monitoring-source-counts">
         <Space wrap size={[10, 6]}>
-          {source.reason && <Tag color={priority.color}>{priority.text}</Tag>}
-          <Typography.Text strong>
-            {source.counts.problems}{' '}
-            {source.counts.problems === 1 ? 'problem field' : 'problem fields'}
-          </Typography.Text>
+          {hasResults && (
+            <Typography.Text strong>
+              {source.counts.problems}{' '}
+              {source.counts.problems === 1
+                ? 'problem field'
+                : 'problem fields'}
+            </Typography.Text>
+          )}
           <Typography.Text>
             {source.openTaskCount} open{' '}
             {source.openTaskCount === 1 ? 'task' : 'tasks'}
           </Typography.Text>
-          {source.reason && (
+          {source.reason && source.reason !== 'job_failed' && (
             <Typography.Text type="secondary">
               {attentionReasons[source.reason]}
             </Typography.Text>
           )}
         </Space>
-        <dl className="monitoring-counters">
-          {Object.entries(counters).map(([key, title]) => (
-            <div
-              className={
-                source.counts[key as keyof typeof counters] ? 'has-count' : ''
-              }
-              key={key}
-            >
-              <dt>{title}</dt>
-              <dd>{source.counts[key as keyof typeof counters]}</dd>
-            </div>
-          ))}
-        </dl>
+        {hasResults && (
+          <dl className="monitoring-counters">
+            {Object.entries(counters).map(([key, title]) => (
+              <div
+                className={
+                  source.counts[key as keyof typeof counters] ? 'has-count' : ''
+                }
+                key={key}
+              >
+                <dt>{title}</dt>
+                <dd>{source.counts[key as keyof typeof counters]}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
       </div>
     </Card>
   )
@@ -198,7 +187,11 @@ export default function AttentionPage({
         onFinish={searchSources}
       >
         <Form.Item name="search" label="Search sources">
-          <Input placeholder="Source ID or URL" maxLength={2048} allowClear />
+          <Input
+            placeholder="Name, business code, field or URL"
+            maxLength={2048}
+            allowClear
+          />
         </Form.Item>
         <Form.Item name="issue" label="Problem type">
           <Select

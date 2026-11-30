@@ -2,6 +2,7 @@ import { Alert, Layout } from 'antd'
 import { NavLink, Navigate, Route, Routes, useParams } from 'react-router'
 import { localReviewEnabled } from '../../app/studio'
 import { positiveId } from '../tasks/api/task-client'
+import ChecksPage from './ChecksPage'
 import AttentionPage from './AttentionPage'
 import SourceReviewPage from './SourceReviewPage'
 import '../tasks/tasks.css'
@@ -22,16 +23,25 @@ export default function MonitoringRoutes() {
     <Layout className="task-workspace">
       <Layout.Content className="task-content">
         <nav className="monitoring-nav" aria-label="Monitoring navigation">
-          <NavLink to="/monitoring/attention">Attention</NavLink>
+          <NavLink to="/monitoring/attention">Overview</NavLink>
           <NavLink to="/monitoring/sources">Sources</NavLink>
-          {localReviewEnabled && (
-            <NavLink to="/tasks" end>
-              Objects requiring attention
-            </NavLink>
-          )}
+          <NavLink to="/monitoring/checks" end>
+            Checks &amp; history
+          </NavLink>
+          <NavLink to="/monitoring/checks/failed">Failed checks</NavLink>
+          <NavLink to="/monitoring/checks/changes">Detected changes</NavLink>
         </nav>
         {localReviewEnabled ? (
           <Routes>
+            <Route path="checks" element={<ChecksPage issue="all" />} />
+            <Route
+              path="checks/failed"
+              element={<ChecksPage issue="failed" />}
+            />
+            <Route
+              path="checks/changes"
+              element={<ChecksPage issue="changed" />}
+            />
             <Route path="attention" element={<AttentionPage />} />
             <Route path="sources" element={<AttentionPage includeAll />} />
             <Route path="sources/:sourceId" element={<SourceReviewPage />} />

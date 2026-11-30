@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Button, Empty, Table, Tag } from 'antd'
+import { Button, Empty, Input, Table, Tag } from 'antd'
 import type { TableColumnsType } from 'antd'
 import { RefreshCw } from 'lucide-react'
 import { useEffect } from 'react'
@@ -10,12 +10,15 @@ import {
   type ObjectInboxItem,
 } from '../../monitoring/api'
 import {
-  RecordId,
   RequestFailure,
   StatusTag,
   TaskHeader,
   Timestamp,
 } from '../components/TaskPresentation'
+import {
+  BusinessContextBreadcrumb,
+  BusinessObjectIdentity,
+} from '../../business/Identity'
 import { label, readPage } from '../presentation'
 
 const pageSize = 20
@@ -53,19 +56,15 @@ function ObjectName({ row }: { row: ObjectInboxItem }) {
   const { search } = useLocation()
   return (
     <div className="task-object-name">
-      {row.object.code && <span className="task-mono">{row.object.code}</span>}
       <Link
         className="task-row-title"
         to={`/tasks/objects/${row.object.id}`}
         state={{ inboxSearch: search }}
       >
-        {row.object.name ?? `BusinessObject #${row.object.id}`}
+        <BusinessObjectIdentity object={row.object} link={false} />
       </Link>
       <div className="task-value-meta">
-        <span>{row.object.entityName ?? `Entity #${row.object.entityId}`}</span>
-        {row.object.name && (
-          <RecordId id={row.object.id} prefix="BusinessObject" />
-        )}
+        <BusinessContextBreadcrumb object={row.object} />
       </div>
     </div>
   )
@@ -73,11 +72,12 @@ function ObjectName({ row }: { row: ObjectInboxItem }) {
 
 export default function ObjectInboxPage() {
   const [params, setParams] = useSearchParams()
+  const search = params.get('search') || ''
   const page = readPage(params.get('page'), pageSize)
   const query = useQuery({
-    queryKey: [...monitoringQueryKey, 'objects', page],
+    queryKey: [...monitoringQueryKey, 'objects', page, search],
     queryFn: ({ signal }) =>
-      monitoringApi.objects((page - 1) * pageSize, pageSize, signal),
+      monitoringApi.objects((page - 1) * pageSize, pageSize, signal, search),
     refetchInterval: 30_000,
   })
   const total = query.data?.total
@@ -85,8 +85,8 @@ export default function ObjectInboxPage() {
     if (total === undefined) return
     const last = Math.max(1, Math.ceil(total / pageSize))
     if (page > last)
-      setParams(last === 1 ? {} : { page: String(last) }, { replace: true })
-  }, [page, setParams, total])
+      setParams({ search, page: String(last) }, { replace: true })
+  }, [page, setParams, total, search])
 
   return (
     <div className="task-page">
@@ -101,6 +101,14 @@ export default function ObjectInboxPage() {
             Refresh
           </Button>
         }
+      />
+      <Input.Search
+        aria-label="Search business object tasks"
+        key={search}
+        defaultValue={search}
+        placeholder="Object, code, field or source URL"
+        allowClear
+        onSearch={(q) => setParams(q ? { search: q } : {})}
       />
       {query.isError ? (
         <RequestFailure
@@ -129,8 +137,7 @@ export default function ObjectInboxPage() {
             pageSize,
             total: query.data?.total,
             showSizeChanger: false,
-            onChange: (next) =>
-              setParams(next === 1 ? {} : { page: String(next) }),
+            onChange: (next) => setParams({ search, page: String(next) }),
           }}
         />
       )}

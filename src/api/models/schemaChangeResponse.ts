@@ -10,4 +10,8 @@ export interface SchemaChangeResponse {
   resource: string;
   entity: string;
   field?: string | null;
+  structural?: boolean | null;
+  has_value_history?: boolean | null;
+  allowed?: boolean;
+  reason?: string | null;
 }

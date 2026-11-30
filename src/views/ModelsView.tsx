@@ -15,6 +15,7 @@ import {
   Sparkles,
 } from 'lucide-react'
 import type { BusinessModel } from '../api/models'
+import { semanticText } from '../features/business/identity'
 import { business } from '../api/business'
 
 interface ModelsViewProps {
@@ -214,8 +215,12 @@ export function ModelsView({
               >
                 <Database size={15} />
                 <span>
-                  <strong>{model.name}</strong>
-                  <small>{model.key}</small>
+                  <strong>
+                    {semanticText(model.name) ||
+                      semanticText(model.key) ||
+                      'Unnamed model'}
+                  </strong>
+                  <small>{semanticText(model.key)}</small>
                 </span>
               </button>
             ))
@@ -271,7 +276,9 @@ export function ModelsView({
               <option value="">New model</option>
               {models.map((model) => (
                 <option key={model.id} value={model.id!}>
-                  {model.name}
+                  {semanticText(model.name) ||
+                    semanticText(model.key) ||
+                    'Unnamed model'}
                 </option>
               ))}
             </select>
@@ -341,17 +348,19 @@ export function ModelsView({
                   </small>
                 </label>
 
-                <label className="field-label" htmlFor="model-metadata">
-                  Metadata JSON
-                  <textarea
-                    id="model-metadata"
-                    value={metadata}
-                    onChange={(event) => setMetadata(event.target.value)}
-                    rows={3}
-                    disabled={isCreating}
-                  />
-                </label>
-
+                <details className="business-diagnostics">
+                  <summary>Technical settings</summary>
+                  <label className="field-label" htmlFor="model-metadata">
+                    Metadata JSON
+                    <textarea
+                      id="model-metadata"
+                      value={metadata}
+                      onChange={(event) => setMetadata(event.target.value)}
+                      rows={3}
+                      disabled={isCreating}
+                    />
+                  </label>
+                </details>
                 <label className="field-label" htmlFor="model-description">
                   Description <span className="optional-label">OPTIONAL</span>
                   <textarea

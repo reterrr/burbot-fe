@@ -25,6 +25,9 @@ import type {
 
 import type {
   AssignFieldValuesRequest,
+  BusinessDisplayContext,
+  BusinessFieldOptions,
+  BusinessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGetParams,
   BusinessObjectFieldValueRead,
   BusinessObjectRead,
   CreateObjectRequest,
@@ -32,7 +35,8 @@ import type {
   GetObjectApiV1BusinessObjectsObjectIdGetParams,
   GetObjectFieldHistoryApiV1BusinessObjectFieldsObjectFieldIdHistoryGetParams,
   HTTPValidationError,
-  ListObjectsApiV1BusinessEntitiesEntityIdObjectsGetParams
+  ListObjectsApiV1BusinessEntitiesEntityIdObjectsGetParams,
+  ObjectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGetParams
 } from '../../models';
 
 import { apiClient } from '../../client';
@@ -56,6 +60,140 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export type businessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGetResponse200 = {
+  data: BusinessFieldOptions
+  status: 200
+}
+
+export type businessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGetResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type businessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGetResponseSuccess = (businessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGetResponse200) & {
+  headers: Headers;
+};
+export type businessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGetResponseError = (businessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGetResponse422) & {
+  headers: Headers;
+};
+
+export type businessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGetResponse = (businessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGetResponseSuccess | businessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGetResponseError)
+
+export const getBusinessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGetUrl = (fieldId: number,
+    params?: BusinessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGetParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/business/fields/${fieldId}/options?${stringifiedParams}` : `/api/v1/business/fields/${fieldId}/options`
+}
+
+/**
+ * @summary Business Field Options
+ */
+export const businessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGet = async (fieldId: number,
+    params?: BusinessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGetParams, options?: Parameters<typeof apiClient>[1]): Promise<businessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGetResponse> => {
+
+  return apiClient<businessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGetResponse>(getBusinessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGetUrl(fieldId,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getBusinessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGetQueryKey = (fieldId: number,
+    params?: BusinessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGetParams,) => {
+    return [
+    `/api/v1/business/fields/${fieldId}/options`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getBusinessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGetQueryOptions = <TData = Awaited<ReturnType<typeof businessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGet>>, TError = HTTPValidationError>(fieldId: number,
+    params?: BusinessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof businessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGet>>, TError, TData>>, request?: SecondParameter<typeof apiClient>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getBusinessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGetQueryKey(fieldId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof businessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGet>>> = ({ signal }) => businessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGet(fieldId,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: fieldId !== null && fieldId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof businessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGet>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type BusinessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGetQueryResult = NonNullable<Awaited<ReturnType<typeof businessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGet>>>
+export type BusinessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGetQueryError = HTTPValidationError
+
+
+export function useBusinessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGet<TData = Awaited<ReturnType<typeof businessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGet>>, TError = HTTPValidationError>(
+ fieldId: number,
+    params: undefined |  BusinessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGetParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof businessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGet>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof businessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGet>>,
+          TError,
+          Awaited<ReturnType<typeof businessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiClient>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useBusinessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGet<TData = Awaited<ReturnType<typeof businessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGet>>, TError = HTTPValidationError>(
+ fieldId: number,
+    params?: BusinessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof businessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGet>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof businessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGet>>,
+          TError,
+          Awaited<ReturnType<typeof businessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useBusinessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGet<TData = Awaited<ReturnType<typeof businessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGet>>, TError = HTTPValidationError>(
+ fieldId: number,
+    params?: BusinessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof businessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGet>>, TError, TData>>, request?: SecondParameter<typeof apiClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Business Field Options
+ */
+
+export function useBusinessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGet<TData = Awaited<ReturnType<typeof businessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGet>>, TError = HTTPValidationError>(
+ fieldId: number,
+    params?: BusinessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof businessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGet>>, TError, TData>>, request?: SecondParameter<typeof apiClient>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getBusinessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGetQueryOptions(fieldId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
 
 export type createObjectApiV1BusinessEntitiesEntityIdObjectsPostResponse201 = {
   data: CreateObjectResponse
@@ -279,6 +417,140 @@ export function useListObjectsApiV1BusinessEntitiesEntityIdObjectsGet<TData = Aw
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListObjectsApiV1BusinessEntitiesEntityIdObjectsGetQueryOptions(entityId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export type objectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGetResponse200 = {
+  data: BusinessDisplayContext
+  status: 200
+}
+
+export type objectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGetResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type objectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGetResponseSuccess = (objectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGetResponse200) & {
+  headers: Headers;
+};
+export type objectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGetResponseError = (objectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGetResponse422) & {
+  headers: Headers;
+};
+
+export type objectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGetResponse = (objectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGetResponseSuccess | objectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGetResponseError)
+
+export const getObjectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGetUrl = (objectId: number,
+    params?: ObjectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGetParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/business/objects/${objectId}/relationships?${stringifiedParams}` : `/api/v1/business/objects/${objectId}/relationships`
+}
+
+/**
+ * @summary Object Relationships
+ */
+export const objectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGet = async (objectId: number,
+    params?: ObjectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGetParams, options?: Parameters<typeof apiClient>[1]): Promise<objectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGetResponse> => {
+
+  return apiClient<objectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGetResponse>(getObjectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGetUrl(objectId,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getObjectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGetQueryKey = (objectId: number,
+    params?: ObjectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGetParams,) => {
+    return [
+    `/api/v1/business/objects/${objectId}/relationships`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getObjectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGetQueryOptions = <TData = Awaited<ReturnType<typeof objectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGet>>, TError = HTTPValidationError>(objectId: number,
+    params?: ObjectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof objectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGet>>, TError, TData>>, request?: SecondParameter<typeof apiClient>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getObjectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGetQueryKey(objectId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof objectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGet>>> = ({ signal }) => objectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGet(objectId,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: objectId !== null && objectId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof objectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGet>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ObjectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGetQueryResult = NonNullable<Awaited<ReturnType<typeof objectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGet>>>
+export type ObjectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGetQueryError = HTTPValidationError
+
+
+export function useObjectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGet<TData = Awaited<ReturnType<typeof objectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGet>>, TError = HTTPValidationError>(
+ objectId: number,
+    params: undefined |  ObjectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGetParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof objectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGet>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof objectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGet>>,
+          TError,
+          Awaited<ReturnType<typeof objectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiClient>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useObjectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGet<TData = Awaited<ReturnType<typeof objectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGet>>, TError = HTTPValidationError>(
+ objectId: number,
+    params?: ObjectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof objectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGet>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof objectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGet>>,
+          TError,
+          Awaited<ReturnType<typeof objectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useObjectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGet<TData = Awaited<ReturnType<typeof objectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGet>>, TError = HTTPValidationError>(
+ objectId: number,
+    params?: ObjectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof objectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGet>>, TError, TData>>, request?: SecondParameter<typeof apiClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Object Relationships
+ */
+
+export function useObjectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGet<TData = Awaited<ReturnType<typeof objectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGet>>, TError = HTTPValidationError>(
+ objectId: number,
+    params?: ObjectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof objectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGet>>, TError, TData>>, request?: SecondParameter<typeof apiClient>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getObjectRelationshipsApiV1BusinessObjectsObjectIdRelationshipsGetQueryOptions(objectId,params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

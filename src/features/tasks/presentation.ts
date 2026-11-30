@@ -1,5 +1,15 @@
 import type { Task } from './api/contracts'
-import type { ExtractionErrorCode, SelectorLocator } from './api/review-contracts'
+import type {
+  ExtractionErrorCode,
+  SelectorLocator,
+} from './api/review-contracts'
+
+import {
+  objectName,
+  sourceName,
+  semanticText,
+  fieldTitle,
+} from '../business/identity.ts'
 
 export function label(value: string): string {
   const words = value.toLowerCase().replaceAll('_', ' ')
@@ -7,7 +17,22 @@ export function label(value: string): string {
 }
 
 export function titleOf(task: Task): string {
-  return task.title?.trim() || label(task.type)
+  const evidence = task.metadata_json?.evidenceStatus
+  const reason =
+    typeof evidence === 'string'
+      ? label(evidence)
+      : task.reason
+        ? label(task.reason)
+        : undefined
+  const base =
+    semanticText(task.title, task.id) ||
+    (reason ? 'Review · ' + reason : label(task.type))
+  const subject =
+    task.display?.fields?.map(fieldTitle).join(', ') ||
+    task.display?.objects?.map(objectName).join(', ')
+  const context =
+    subject || (task.display?.source && sourceName(task.display.source))
+  return context ? base + ' · ' + context : base
 }
 
 export function readPage(value: string | null, size: number) {
@@ -41,7 +66,8 @@ export const extractionReasons: Record<ExtractionErrorCode, string> = {
   selection_quote_mismatch: 'The selection quote no longer matches.',
   selection_quote_ambiguous: 'The selection quote matches multiple fragments.',
   selection_context_mismatch: 'The selection context no longer matches.',
-  selection_context_ambiguous: 'The selection context matches multiple fragments.',
+  selection_context_ambiguous:
+    'The selection context matches multiple fragments.',
   text_boundary_missing: 'The configured text markers no longer match.',
   text_boundary_ambiguous: 'Multiple pairs of text markers match.',
   element_required: 'This extraction method requires an element locator.',

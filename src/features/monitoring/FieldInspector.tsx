@@ -1,10 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
-import { Drawer, Space, Tag, Typography } from 'antd'
+import { Drawer, Space, Tag } from 'antd'
 import { Link } from 'react-router'
 import { EvidenceValues } from '../tasks/components/EvidenceValues'
 import { ReviewInspection } from '../tasks/components/ReviewInspection'
 import {
-  RecordId,
   RequestFailure,
   StatusTag,
   TaskLoading,
@@ -12,6 +11,12 @@ import {
 import type { SourceReview, TrackedField } from './api'
 import { fieldStatuses, monitoringApi, monitoringQueryKey } from './api'
 import { businessFieldTitle, businessFieldType } from './presentation'
+import {
+  BusinessObjectIdentity,
+  BusinessContextBreadcrumb,
+  SourceIdentity,
+  TechnicalDiagnostics,
+} from '../business/Identity'
 import { FieldTag } from './StatusTags'
 
 export default function FieldInspector({
@@ -50,27 +55,20 @@ export default function FieldInspector({
           {field.businessField.persistentKey && (
             <span>{field.businessField.persistentKey} ·</span>
           )}
-          <RecordId id={field.businessField.id} prefix="Field" />
+
           {fieldType && <span>{fieldType}</span>}
-          {field.businessObjectFieldId != null && (
-            <RecordId id={field.businessObjectFieldId} prefix="Slot" />
-          )}
         </div>
         <Space wrap>
           {field.businessObject && (
             <>
-              {field.businessObject.name && (
-                <Typography.Text>{field.businessObject.name}</Typography.Text>
-              )}
-              <RecordId id={field.businessObject.id} prefix="BusinessObject" />
+              <BusinessObjectIdentity object={field.businessObject} />
+              <BusinessContextBreadcrumb object={field.businessObject} />
             </>
           )}
           <FieldTag status={field.status} />
           {field.task && (
             <>
-              <Link to={`/tasks/${field.task.id}`}>
-                Open task #{field.task.id}
-              </Link>
+              <Link to={`/tasks/${field.task.id}`}>View related task</Link>
               <StatusTag status={field.task.status} />
               {field.task.workflowStatus === 'superseded' && (
                 <Tag>Superseded workflow</Tag>
@@ -81,6 +79,11 @@ export default function FieldInspector({
             </>
           )}
         </Space>
+        <SourceIdentity source={review.source} external />
+        <TechnicalDiagnostics>
+          Field {field.businessField.id} · Slot{' '}
+          {field.businessObjectFieldId ?? 'unbound'}
+        </TechnicalDiagnostics>
         <EvidenceValues
           review={{
             ...field,

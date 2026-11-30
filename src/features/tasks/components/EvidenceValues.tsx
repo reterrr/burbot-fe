@@ -1,15 +1,18 @@
 import { Alert, Card, Tag, Typography } from 'antd'
+import { evaluationReasons, textChange } from '../../business/identity'
+import { BusinessValueDisplay } from '../../monitoring/CanonicalValue'
 import { ArrowRight } from 'lucide-react'
 import { CanonicalValue } from '../../monitoring/CanonicalValue'
 import type { MonitoringReview } from '../api/contracts'
 import type { LocatorResult } from '../api/review-contracts'
 import { extractionReasons, locatorLabels, locatorValue } from '../presentation'
 import { ExecutionStatus } from './SelectorRecipes'
-import { RecordId } from './TaskPresentation'
 
 type Values = Pick<
   MonitoringReview,
   | 'canonicalValue'
+  | 'normalizedEvidence'
+  | 'extractionIssues'
   | 'canonicalValueId'
   | 'canonicalValueScope'
   | 'canonicalDisplay'
@@ -32,15 +35,7 @@ function EvidenceText({
 }) {
   if (value == null || (Array.isArray(value) && value.length === 0))
     return <Typography.Text type="secondary">{empty}</Typography.Text>
-  if (Array.isArray(value))
-    return (
-      <ol className="task-evidence-values">
-        {value.map((item, index) => (
-          <li key={index}>{item}</li>
-        ))}
-      </ol>
-    )
-  return <div className="task-evidence-text">{value || <i>Empty text</i>}</div>
+  return <BusinessValueDisplay raw={value} />
 }
 
 function ObservedCandidates({
@@ -52,7 +47,9 @@ function ObservedCandidates({
     recipe.partResults.flatMap((part) => part.locatorResults),
   )
   const candidates = results.filter(
-    (result): result is LocatorResult & {
+    (
+      result,
+    ): result is LocatorResult & {
       candidate: NonNullable<LocatorResult['candidate']>
     } =>
       result.status === 'error' &&
@@ -77,7 +74,6 @@ function ObservedCandidates({
       extra={<Tag color="gold">Unverified</Tag>}
     >
       <div className="task-stack">
-        <RecordId id={evaluation.sourceSnapshotId} prefix="Snapshot" />
         {candidates.map((result) => {
           const locator = locators.get(result.locatorUuid)
           const expression = locator && locatorValue(locator)
@@ -88,7 +84,9 @@ function ObservedCandidates({
                   {locator ? locatorLabels[locator.kind] : 'Locator'}
                 </Typography.Text>
                 <Typography.Text code>
-                  {typeof expression === 'string' ? expression : result.locatorUuid}
+                  {typeof expression === 'string'
+                    ? expression
+                    : 'Recorded locator'}
                 </Typography.Text>
               </div>
               <Typography.Text type="secondary">
@@ -99,7 +97,9 @@ function ObservedCandidates({
                   {extractionReasons[result.extractionError]}
                 </Typography.Text>
               )}
-              <div className="task-evidence-text">{result.candidate.rawText}</div>
+              <div className="task-evidence-text">
+                {result.candidate.rawText}
+              </div>
             </div>
           )
         })}
@@ -138,12 +138,33 @@ function compareCanonicalEvidence({
       Array.isArray(evidence))
   if (!comparable)
     return 'Extracted text cannot be directly compared with this field type.'
-  return JSON.stringify(canonical) === JSON.stringify(evidence)
+  return (
+    typeof canonical === 'string'
+      ? canonical === evidence
+      : Array.isArray(canonical) &&
+        Array.isArray(evidence) &&
+        canonical.length === evidence.length &&
+        canonical.every((item, i) => item === evidence[i])
+  )
     ? 'Recorded evidence matches the canonical value.'
     : 'Recorded evidence differs from the canonical value.'
 }
 
-export function EvidenceValues({ review }: { review: Values }) {
+function Difference({ before, after }: { before: string; after: string }) {
+  const change = textChange(before, after)
+  return (
+    <details>
+      <summary>Show changes in extracted text</summary>
+      <div className="task-evidence-text">
+        {change.prefix}
+        <del>{change.removed}</del> <ins>{change.added}</ins>
+        {change.suffix}
+      </div>
+    </details>
+  )
+}
+
+export function EvidenceComparison({ review }: { review: Values }) {
   const initial = review.evidenceStatus === 'INITIAL_EVIDENCE'
   const reference =
     review.canonicalDisplay?.kind === 'reference' ||
@@ -157,11 +178,6 @@ export function EvidenceValues({ review }: { review: Values }) {
             : 'Canonical value'
         }
         size="small"
-        extra={
-          review.canonicalValueId != null && (
-            <RecordId id={review.canonicalValueId} prefix="Value record" />
-          )
-        }
       >
         <CanonicalValue context={review} />
       </Card>
@@ -171,26 +187,22 @@ export function EvidenceValues({ review }: { review: Values }) {
         <Card
           role="region"
           aria-label="Previous evidence"
-          title="Previous evidence"
+          title="Previous observation"
           size="small"
-          extra={
-            review.previousObservationId && (
-              <span className="task-mono">#{review.previousObservationId}</span>
-            )
-          }
         >
-          <EvidenceText value={review.previousEvidence} empty="No previous observation" />
+          <EvidenceText
+            value={review.previousEvidence}
+            empty="No previous observation"
+          />
         </Card>
         <ArrowRight size={17} aria-hidden className="task-evidence-arrow" />
         <Card
           role="region"
           aria-label="Current evidence"
-          title="Current evidence"
+          title="Current observation · raw extracted value"
           size="small"
           extra={
-            review.observationId ? (
-              <span className="task-mono">#{review.observationId}</span>
-            ) : review.evaluation ? (
+            review.evaluation ? (
               review.evaluation.result.status === 'error' ? (
                 <Tag color="red">Extraction failed</Tag>
               ) : (
@@ -199,11 +211,36 @@ export function EvidenceValues({ review }: { review: Values }) {
             ) : undefined
           }
         >
-          <EvidenceText value={review.currentEvidence} empty="No validated observation" />
+          <EvidenceText
+            value={review.currentEvidence}
+            empty="No validated observation"
+          />
         </Card>
       </div>
-      <ObservedCandidates evaluation={review.evaluation} selector={review.selector} />
-      {(initial || reference) && (
+      {review.normalizedEvidence != null && (
+        <Card size="small" title="Normalized value">
+          <BusinessValueDisplay raw={review.normalizedEvidence} />
+        </Card>
+      )}
+      {review.extractionIssues?.map((code) => (
+        <p key={code}>{extractionReasons[code]}</p>
+      ))}
+      {review.evidenceStatus && (
+        <p>{evaluationReasons[review.evidenceStatus]}</p>
+      )}
+      {typeof review.previousEvidence === 'string' &&
+        typeof review.currentEvidence === 'string' &&
+        review.previousEvidence !== review.currentEvidence && (
+          <Difference
+            before={review.previousEvidence}
+            after={review.currentEvidence}
+          />
+        )}
+      <ObservedCandidates
+        evaluation={review.evaluation}
+        selector={review.selector}
+      />
+      {(initial || reference || review.currentEvidence != null) && (
         <Alert
           type="info"
           showIcon
@@ -218,3 +255,5 @@ export function EvidenceValues({ review }: { review: Values }) {
     </>
   )
 }
+
+export { EvidenceComparison as EvidenceValues }

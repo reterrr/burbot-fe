@@ -5,7 +5,12 @@ import {
   type ExprNode,
   type StmtNode,
 } from 'py-ast'
-import type { Schema, SourceLocation } from '../api/models'
+import type {
+  SchemaOutput as Schema,
+  SourceLocation,
+  FieldOutput,
+  ValueTypeOutput,
+} from '../api/models'
 import { FIELD_OPTIONS, TYPE_NAMES } from './sema.ts'
 
 export interface SchemaOutlineEntity {
@@ -103,6 +108,36 @@ export function pythonLiteral(value: unknown): string {
   throw new Error('Unsupported literal value')
 }
 
+function fieldExpression(field: FieldOutput | ValueTypeOutput): string {
+  const declaration = 'name' in field ? field : undefined
+  const kind = field.type.toLowerCase()
+  const type =
+    kind === 'enum' ? field.enum_type : (TYPE_NAMES[kind] ?? field.type)
+  const options = FIELD_OPTIONS.flatMap((key) => {
+    if (key === 'default')
+      return field.has_default
+        ? ['default=' + pythonLiteral(field.default)]
+        : []
+    const value =
+      key === 'persistent_key' || key === 'label' || key === 'description'
+        ? declaration?.[key]
+        : field[key]
+    if (key === 'nullable' && value === true) return []
+    if (
+      ['unique', 'index', 'primary_key', 'unique_items'].includes(key) &&
+      value === false
+    )
+      return []
+    return value == null ? [] : [key + '=' + pythonLiteral(value)]
+  })
+  if (declaration && !declaration.persistent_key)
+    options.unshift('persistent_key=' + pythonLiteral(declaration.name))
+  if (kind === 'reference') options.unshift(pythonLiteral(field.reference))
+  if (kind === 'list' && field.item)
+    options.unshift(fieldExpression(field.item))
+  return type + '(' + options.join(', ') + ')'
+}
+
 /** Reconstruct editable declarations with durable table and field identities. */
 export function schemaToSource(schema: Schema): string {
   const enums = (schema.enums ?? []).map(
@@ -110,26 +145,9 @@ export function schemaToSource(schema: Schema): string {
       `class ${item.name}(Enum):\n${item.members.map((member) => `    ${member.name} = ${pythonLiteral(member.value)}`).join('\n')}`,
   )
   const entities = (schema.entities ?? []).map((entity) => {
-    const fields = (entity.fields ?? []).map((field) => {
-      const kind = field.type.toLowerCase()
-      const type =
-        kind === 'enum' ? field.enum_type : (TYPE_NAMES[kind] ?? field.type)
-      const options = FIELD_OPTIONS.flatMap((key) => {
-        if (key === 'default')
-          return field.has_default
-            ? [`default=${pythonLiteral(field.default)}`]
-            : []
-        const value = field[key]
-        if (key === 'nullable' && value === true) return []
-        if (['unique', 'index', 'primary_key'].includes(key) && value === false)
-          return []
-        return value == null ? [] : [`${key}=${pythonLiteral(value)}`]
-      })
-      if (!field.persistent_key)
-        options.unshift(`persistent_key=${pythonLiteral(field.name)}`)
-      if (kind === 'reference') options.unshift(pythonLiteral(field.reference))
-      return `    ${field.name}: ${type}(${options.join(', ')})`
-    })
+    const fields = (entity.fields ?? []).map(
+      (field) => '    ' + field.name + ': ' + fieldExpression(field),
+    )
     return `class ${entity.name}(Entity, tablename=${pythonLiteral(entity.tablename)}):\n${fields.join('\n') || '    pass'}`
   })
   return [...enums, ...entities].join('\n\n') + '\n'

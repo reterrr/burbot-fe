@@ -1,9 +1,8 @@
 # Burbot Studio
 
-Frontend for the Burbot business definition, language, and data APIs. The checked-in
-contract is exported from `reterrr/burbot` commit
-`d735435f272b85a44655802f8eeaecf1f5eec419` (the revision is also recorded in
-`openapi.json` under `info.x-backend-revision`).
+Studio presents business models, objects, source checks and review tasks. The exported
+business API contract records its backend commit in `openapi.json` under
+`info.x-backend-revision`.
 
 ## Application architecture
 
@@ -29,17 +28,17 @@ the dark and compact algorithms configured in `src/app/studio.ts`.
   **Execute program** applies definitions and upserts named objects atomically;
   **Register schema only** applies definitions without seed data. The preview
   must match the current source before either action is enabled. Execution shows
-  the revision, definition code version, named object IDs, and create/update counts.
+  the revision, definition code version, named objects and create/update counts.
 - **Schema revisions:** browse the server's paginated revision history and load
   current or historical declarations into a draft, preserving entity table names
   and persistent field keys. Loading is explicit because it replaces the draft.
 - **Business objects:** browse entities, field definitions, relations, objects,
-  and their histories. Create objects or edit JSON values by logical field name;
-  the frontend maps them to the definition IDs for creation and object slot IDs
-  for updates. Updates include `expected_value_ids` for conflict detection.
+  and their histories. Edit values by field name and search reference targets by
+  name or code. Opening an object shows its typed fields and recorded relationships.
+  Updates carry the displayed value and collection revisions for conflict detection.
   Archive/restore, protected deletion, field synchronization, and paginated
   value/definition/relation histories are available. Valid-at and known-at UTC
-  filters provide a read-only historical view; labels use current definitions.
+  filters use the applicable definitions and reference names for the requested times.
 
 The backend enforces constraints, required/default values, referential integrity,
 uniqueness, and deletion protection. System fields such as `id` are read only.
@@ -98,11 +97,13 @@ Burbot Task and Monitoring APIs.
 | --- | --- |
 | `#/tasks` | Default object Inbox when the local operator token is configured. Rows show the object name, stored code, affected fields, Sources, and latest check time. |
 | `#/tasks/objects/:objectId` | Source-scoped review tasks, affected fields, and paginated finding history. Add `task=:id` to focus on one review. |
-| `#/tasks/all` | Technical task Inbox with server filters, pagination, and status actions |
+| `#/tasks/all` | Open tasks with server search, grouping, filters and status actions |
+| `#/tasks/by-source` | The open queue grouped by source |
+| `#/tasks/completed` | Completed decisions with their recorded business context |
 | `#/tasks/unbound` | `RESOLVE_OBSERVATION` tasks |
 | `#/tasks/:id` | Task details, workflow and evidence references, metadata, and available transitions |
 | `#/tasks/:id/review` | Canonical value, previous/current evidence, and source references when the local operator token is configured |
-| `#/tasks/history?source=:id` | Paginated source workflows. Add `workflow=:id` to open its details and historical tasks |
+| `#/tasks/history` | Searchable workflows with sources, timestamps and archived checks. Use `source=:id` to limit the list and `workflow=:id` to open one workflow |
 
 The task adapter in `src/features/tasks/api` reuses the shared HTTP transport
 and maps inbox `items[].task.id` into Refine resource IDs. The adapter uses the
@@ -119,22 +120,21 @@ snapshot. Start and Complete use the existing status operation. Field outcomes
 remain the outcomes recorded at capture time. Evidence acceptance and canonical
 updates are separate operations.
 
-The backend endpoints are `GET /tasks/inbox`, `GET /tasks/inbox/count`,
-`GET /tasks/{id}`, `PATCH /tasks/{id}/status`,
-`GET /tasks/sources/{id}/workflows`, `GET /tasks/workflows/{id}`, and
-`GET /tasks/workflows/{id}/tasks`. Inbox filters use `status`, `type`, `reason`,
-`source_id`, and exact `task_id`. The Source DTO exposes a URL and no display
-name, so Inbox rows show Source IDs without additional requests.
+The queues use `GET /tasks/inbox`, `GET /tasks/completed` and `GET /tasks/workflows`.
+Studio requests `display=true` on task reads to receive business identities and
+labels for the page. Task status changes use `PATCH /tasks/{id}/status`.
 
 ## Monitoring workspace
 
-Open **Monitoring → Attention** from the Studio activity bar.
+Open **Monitoring → Overview** from the Studio activity bar.
 
 | Route | What it shows |
 | --- | --- |
 | `#/monitoring/attention` | Server-paginated sources that need attention, with source and field outcomes, open tasks, search, filters, and priority sorting |
 | `#/monitoring/sources` | All monitored sources, including healthy sources |
-| `#/tasks` | **Objects requiring attention** opens the shared object Inbox |
+| `#/monitoring/checks` | Paginated history across sources |
+| `#/monitoring/checks/failed` | Execution failures with recorded diagnostics and field coverage |
+| `#/monitoring/checks/changes` | Recorded content, structure or field changes |
 | `#/monitoring/sources/:sourceId` | Latest check, reviewable history, canonical and captured values, field inspector, and open tasks from earlier checks |
 
 Choose a field to load its captured SelectorTree and evaluation. Historical
@@ -170,7 +170,7 @@ Review, check history, and captured field inspection. Vite reads
 `MONITORING_ADMIN_TOKEN` from its server environment and sets the upstream
 Bearer header. The browser receives only the Review enabled flag. With an
 empty setting, the review page shows how to configure the token. Completing a
-task records its workflow status. Canonical values use the Business Layer's
+task records its task status. Canonical values use the Business Layer's
 existing workflow.
 
 The snapshot bridge also allows the Source agent list, command status and a

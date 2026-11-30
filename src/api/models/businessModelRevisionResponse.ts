@@ -5,7 +5,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { BusinessModelRevisionResponseMetadataJson } from './businessModelRevisionResponseMetadataJson';
-import type { Schema } from './schema';
+import type { SchemaOutput } from './schemaOutput';
 
 /**
  * Complete single revision.
@@ -25,7 +25,7 @@ export interface BusinessModelRevisionResponse {
   id: number;
   business_model_id: number;
   reason?: string | null;
-  schema: Schema;
+  schema: SchemaOutput;
   schema_hash?: string | null;
   schema_hash_version?: number | null;
   metadata_json: BusinessModelRevisionResponseMetadataJson;

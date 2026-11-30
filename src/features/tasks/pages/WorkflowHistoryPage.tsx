@@ -1,12 +1,14 @@
-import { useList, useOne } from '@refinedev/core'
-import { Button, Descriptions, Drawer, Empty, Form, Input, Table } from 'antd'
-import type { TableColumnsType } from 'antd'
-import { Search } from 'lucide-react'
-import { useEffect } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { Button, Card, Drawer, Empty, Input, Pagination } from 'antd'
 import { Link, useLocation, useSearchParams } from 'react-router'
-import type { Task, Workflow } from '../api/contracts'
-import { positiveId } from '../api/task-client'
-import { taskResources } from '../api/task-provider'
+import { localReviewEnabled } from '../../../app/studio'
+import { SourceIdentity } from '../../business/Identity'
+import { sourceName } from '../../business/identity'
+import { monitoringApi, type Check } from '../../monitoring/api'
+import { CheckSummary } from '../../business/CheckSummary'
+import { SnapshotLink } from '../../monitoring/SnapshotLink'
+import { taskClient, positiveId } from '../api/task-client'
+import type { Workflow } from '../api/contracts'
 import {
   RequestFailure,
   StatusTag,
@@ -14,156 +16,158 @@ import {
   TaskLoading,
   Timestamp,
 } from '../components/TaskPresentation'
-import { titleOf } from '../presentation'
+import { readPage, titleOf } from '../presentation'
 
-const pageSize = 20
-const pageNumber = (value: string | null) => Number(positiveId(value) ?? 1)
+function useWorkflowChecks(ids: number[]) {
+  return useQuery({
+    queryKey: ['workflow-history', 'checks', ids],
+    enabled: localReviewEnabled && ids.length > 0,
+    queryFn: ({ signal }) => monitoringApi.workflowChecks(ids, signal),
+  })
+}
+function WorkflowSummary({
+  workflow: w,
+  check,
+}: {
+  workflow: Workflow
+  check?: Check | null
+}) {
+  return (
+    <div className="task-stack">
+      <SourceIdentity source={w.display?.source} />
+      <div>
+        Workflow status · <StatusTag status={w.status} />
+      </div>
+      <div>
+        Started · <Timestamp value={w.created_at} />
+      </div>
+      {w.completed_at && (
+        <div>
+          Completed · <Timestamp value={w.completed_at} />
+        </div>
+      )}
+      {w.superseded_at && (
+        <div>
+          Superseded · <Timestamp value={w.superseded_at} />
+        </div>
+      )}
+      {check && (
+        <section>
+          <strong>Latest monitoring check for this snapshot</strong>
+          <CheckSummary check={check} />
+          <Link
+            to={'/monitoring/sources/' + w.source_id + '?check=' + check.id}
+          >
+            View recorded check
+          </Link>
+        </section>
+      )}
+      {check === null && (
+        <small>No monitoring check recorded for this snapshot</small>
+      )}
+      {w.display?.snapshotAt && (
+        <div>
+          Snapshot captured · <Timestamp value={w.display.snapshotAt} />
+        </div>
+      )}
+      {localReviewEnabled && w.source_snapshot_id && (
+        <SnapshotLink
+          sourceId={w.source_id}
+          snapshotId={w.source_snapshot_id}
+          checkId={check?.id}
+          archive={check?.archive}
+          small
+        />
+      )}
+    </div>
+  )
+}
 
 function WorkflowContents({
   id,
-  tasksPage,
-  onTasksPage,
-  onSelect,
+  page,
+  select,
+  setPage,
 }: {
   id: string
-  tasksPage: number
-  onTasksPage: (page: number) => void
-  onSelect: (workflow: number) => void
+  page: number
+  select: (id: number) => void
+  setPage: (n: number) => void
 }) {
   const { search } = useLocation()
-  const { query, result: workflow } = useOne<Workflow>({
-    resource: taskResources.workflows,
-    id,
-    errorNotification: false,
+  const workflow = useQuery({
+    queryKey: ['workflow-history', 'detail', id],
+    queryFn: ({ signal }) => taskClient.workflow(id, signal),
   })
-  const { query: taskQuery, result: tasks } = useList<Task>({
-    resource: taskResources.workflowTasks,
-    meta: { workflowId: id },
-    pagination: { currentPage: tasksPage, pageSize, mode: 'server' },
-    queryOptions: { enabled: Boolean(workflow) },
-    errorNotification: false,
+  const tasks = useQuery({
+    queryKey: ['workflow-history', 'tasks', id, page],
+    queryFn: ({ signal }) =>
+      taskClient.workflowTasks(
+        id,
+        { offset: (page - 1) * 20, limit: 20 },
+        signal,
+      ),
   })
-
-  if (query.isLoading) return <TaskLoading />
-  if (!workflow || query.isError)
+  const checks = useWorkflowChecks([Number(id)])
+  if (workflow.isPending) return <TaskLoading />
+  if (workflow.isError)
     return (
       <RequestFailure
-        message="Could not load this workflow"
-        error={query.error}
-        retry={() => void query.refetch()}
+        message="Could not load workflow"
+        error={workflow.error}
+        retry={() => void workflow.refetch()}
       />
     )
-
-  const columns: TableColumnsType<Task> = [
-    {
-      title: 'Task',
-      key: 'title',
-      render: (_, task) => (
-        <Link to={`/tasks/${task.id}`} state={{ workflowSearch: search }}>
-          {titleOf(task)}
-        </Link>
-      ),
-    },
-    {
-      title: 'Status',
-      dataIndex: 'status',
-      width: 110,
-      render: (status) => <StatusTag status={status} />,
-    },
-    {
-      title: 'Created',
-      dataIndex: 'created_at',
-      width: 145,
-      responsive: ['sm'],
-      render: (value) => <Timestamp value={value} />,
-    },
-  ]
-
   return (
     <div className="task-stack">
-      <Descriptions
-        bordered
-        size="small"
-        column={{ xs: 1, sm: 2 }}
-        items={[
-          {
-            key: 'status',
-            label: 'Status',
-            children: <StatusTag status={workflow.status} />,
-          },
-          {
-            key: 'source',
-            label: 'Source',
-            children: `#${workflow.source_id}`,
-          },
-          {
-            key: 'snapshot',
-            label: 'Source snapshot',
-            children: `#${workflow.source_snapshot_id}`,
-          },
-          {
-            key: 'created',
-            label: 'Created',
-            children: <Timestamp value={workflow.created_at} />,
-          },
-          {
-            key: 'complete',
-            label: 'Completed',
-            children: <Timestamp value={workflow.completed_at} />,
-          },
-          {
-            key: 'superseded',
-            label: 'Superseded',
-            children: <Timestamp value={workflow.superseded_at} />,
-          },
-          {
-            key: 'previous',
-            label: 'Previous workflow',
-            children:
-              workflow.previous_workflow_id != null ? (
-                <Button
-                  type="link"
-                  onClick={() => onSelect(workflow.previous_workflow_id!)}
-                >
-                  #{workflow.previous_workflow_id}
-                </Button>
-              ) : (
-                '—'
-              ),
-          },
-        ]}
+      <WorkflowSummary
+        workflow={workflow.data}
+        check={checks.data ? checks.data[id] || null : undefined}
       />
-      <section aria-label="Workflow tasks" className="task-table">
+      {checks.isError && (
+        <RequestFailure
+          message="Could not load check for this snapshot"
+          error={checks.error}
+          retry={() => void checks.refetch()}
+        />
+      )}
+      {workflow.data.previous_workflow_id != null && (
+        <Button onClick={() => select(workflow.data.previous_workflow_id!)}>
+          View previous workflow
+        </Button>
+      )}
+      <section aria-label="Workflow tasks">
         <h2>Workflow tasks</h2>
-        {taskQuery.isError ? (
+        {tasks.isPending ? (
+          <TaskLoading />
+        ) : tasks.isError ? (
           <RequestFailure
             message="Could not load workflow tasks"
-            error={taskQuery.error}
-            retry={() => void taskQuery.refetch()}
+            error={tasks.error}
+            retry={() => void tasks.refetch()}
           />
         ) : (
-          <Table<Task>
-            columns={columns}
-            dataSource={tasks.data}
-            loading={taskQuery.isFetching}
-            rowKey="id"
-            size="small"
-            pagination={{
-              current: tasksPage,
-              pageSize,
-              total: tasks.total,
-              showSizeChanger: false,
-              onChange: onTasksPage,
-            }}
-            locale={{
-              emptyText: (
-                <Empty
-                  image={Empty.PRESENTED_IMAGE_SIMPLE}
-                  description="No tasks in this workflow"
-                />
-              ),
-            }}
-          />
+          <>
+            {tasks.data.items.length === 0 && (
+              <Empty description="No tasks in this workflow" />
+            )}
+            {tasks.data.items.map((t) => (
+              <p key={t.id}>
+                <Link to={'/tasks/' + t.id} state={{ workflowSearch: search }}>
+                  {titleOf(t)}
+                </Link>{' '}
+                · <StatusTag status={t.status} />
+              </p>
+            ))}
+            <Pagination
+              current={page}
+              total={tasks.data.total}
+              pageSize={20}
+              hideOnSinglePage
+              showSizeChanger={false}
+              onChange={setPage}
+            />
+          </>
         )}
       </section>
     </div>
@@ -171,140 +175,60 @@ function WorkflowContents({
 }
 
 export default function WorkflowHistoryPage() {
-  const [params, setParams] = useSearchParams()
-  const [form] = Form.useForm<{ source: string }>()
-  const source = positiveId(params.get('source'))
-  const workflowId = positiveId(params.get('workflow'))
-  const current = pageNumber(params.get('page'))
-  const tasksPage = pageNumber(params.get('tasksPage'))
-  const { query, result } = useList<Workflow>({
-    resource: taskResources.workflows,
-    meta: { sourceId: source },
-    pagination: { currentPage: current, pageSize, mode: 'server' },
-    queryOptions: { enabled: Boolean(source) },
-    errorNotification: false,
-  })
-
-  useEffect(() => form.setFieldValue('source', source), [form, source])
-
-  function selectWorkflow(id?: number) {
-    const next = new URLSearchParams(params)
-    next.delete('tasksPage')
-    if (id) next.set('workflow', String(id))
-    else next.delete('workflow')
-    setParams(next)
-  }
-
-  function setPage(field: 'page' | 'tasksPage', page: number) {
-    const next = new URLSearchParams(params)
-    if (page > 1) next.set(field, String(page))
-    else next.delete(field)
-    setParams(next)
-  }
-
-  const columns: TableColumnsType<Workflow> = [
-    {
-      title: 'Workflow',
-      dataIndex: 'id',
-      width: 120,
-      render: (id) => (
-        <Button type="link" onClick={() => selectWorkflow(id)}>
-          #{id}
-        </Button>
+  const [params, setParams] = useSearchParams(),
+    source = positiveId(params.get('source')),
+    selected = positiveId(params.get('workflow'))
+  const search = params.get('search') || '',
+    page = readPage(params.get('page'), 20),
+    tasksPage = readPage(params.get('tasksPage'), 20)
+  const query = useQuery({
+    queryKey: ['workflow-history', 'list', source, search, page],
+    queryFn: ({ signal }) =>
+      taskClient.browseWorkflows(
+        source,
+        search,
+        { offset: (page - 1) * 20, limit: 20 },
+        signal,
       ),
-    },
-    {
-      title: 'Status',
-      dataIndex: 'status',
-      width: 126,
-      render: (status) => <StatusTag status={status} />,
-    },
-    {
-      title: 'Source',
-      dataIndex: 'source_id',
-      width: 100,
-      responsive: ['md'],
-      render: (id) => <span className="task-mono">#{id}</span>,
-    },
-    {
-      title: 'Snapshot',
-      dataIndex: 'source_snapshot_id',
-      width: 125,
-      responsive: ['sm'],
-      render: (id) => <span className="task-mono">#{id}</span>,
-    },
-    {
-      title: 'Created',
-      dataIndex: 'created_at',
-      width: 153,
-      responsive: ['lg'],
-      render: (value) => <Timestamp value={value} />,
-    },
-    {
-      title: 'Completed',
-      dataIndex: 'completed_at',
-      width: 153,
-      responsive: ['lg'],
-      render: (value) => <Timestamp value={value} />,
-    },
-    {
-      title: 'Previous',
-      dataIndex: 'previous_workflow_id',
-      responsive: ['md'],
-      render: (id) =>
-        id ? (
-          <Button type="link" onClick={() => selectWorkflow(id)}>
-            #{id}
-          </Button>
-        ) : (
-          '—'
-        ),
-    },
-  ]
-
+  })
+  const checks = useWorkflowChecks(query.data?.items.map((w) => w.id) || [])
+  function change(values: Record<string, string | number | null>) {
+    const next = new URLSearchParams(params)
+    for (const [key, value] of Object.entries(values)) {
+      if (value == null) next.delete(key)
+      else next.set(key, String(value))
+    }
+    setParams(next)
+  }
+  const select = (id: number | null) =>
+    change({ workflow: id, tasksPage: null })
   return (
-    <div className="task-page">
-      <TaskHeader
-        title="Workflow history"
-        subtitle="Browse processing runs and historical tasks for a source."
+    <div className="task-page task-stack">
+      <TaskHeader title="Workflow history" />
+      <Input.Search
+        allowClear
+        key={search}
+        aria-label="Search workflows"
+        placeholder="Search by source or business context"
+        defaultValue={search}
+        onSearch={(q) =>
+          change({ search: q || null, source: null, page: null })
+        }
       />
-      <Form
-        form={form}
-        layout="vertical"
-        className="task-history-filter"
-        onFinish={({ source: value }) => {
-          const id = positiveId(value)
-          if (id) setParams({ source: id })
-        }}
-      >
-        <Form.Item
-          name="source"
-          label="Source ID"
-          rules={[
-            {
-              validator: (_, value) =>
-                positiveId(value)
-                  ? Promise.resolve()
-                  : Promise.reject(new Error('Enter a positive source ID.')),
-            },
-          ]}
-        >
-          <Input inputMode="numeric" placeholder="Source ID" />
-        </Form.Item>
-        <Button
-          type="primary"
-          htmlType="submit"
-          icon={<Search size={15} />}
-          loading={query.isFetching}
-        >
-          View workflows
-        </Button>
-      </Form>
-      {!source ? (
-        <Empty
-          image={Empty.PRESENTED_IMAGE_SIMPLE}
-          description="Enter a source ID to view its workflows"
+      {checks.isError && (
+        <RequestFailure
+          message="Could not load checks for these snapshots"
+          error={checks.error}
+          retry={() => void checks.refetch()}
         />
+      )}
+      {source && (
+        <Button onClick={() => change({ source: null, page: null })}>
+          Show all sources
+        </Button>
+      )}
+      {query.isPending ? (
+        <TaskLoading />
       ) : query.isError ? (
         <RequestFailure
           message="Could not load workflow history"
@@ -312,42 +236,49 @@ export default function WorkflowHistoryPage() {
           retry={() => void query.refetch()}
         />
       ) : (
-        <Table<Workflow>
-          className="task-table"
-          columns={columns}
-          dataSource={result.data}
-          rowKey="id"
-          loading={query.isFetching}
-          size="small"
-          pagination={{
-            current,
-            pageSize,
-            total: result.total,
-            showSizeChanger: false,
-            onChange: (page) => setPage('page', page),
-          }}
-          locale={{
-            emptyText: (
-              <Empty
-                image={Empty.PRESENTED_IMAGE_SIMPLE}
-                description="No workflows for this source"
+        <>
+          {query.data.items.length === 0 && (
+            <Empty description="No workflows match this view" />
+          )}
+          {query.data.items.map((w) => (
+            <Card
+              size="small"
+              key={w.id}
+              title={
+                <Button type="link" onClick={() => select(w.id)}>
+                  Source workflow · {sourceName(w.display?.source)} ·{' '}
+                  <Timestamp value={w.created_at} />
+                </Button>
+              }
+            >
+              <WorkflowSummary
+                workflow={w}
+                check={checks.data ? checks.data[w.id] || null : undefined}
               />
-            ),
-          }}
-        />
+            </Card>
+          ))}
+          <Pagination
+            current={page}
+            total={query.data.total}
+            pageSize={20}
+            hideOnSinglePage
+            showSizeChanger={false}
+            onChange={(p) => change({ page: p })}
+          />
+        </>
       )}
       <Drawer
-        open={Boolean(workflowId)}
-        onClose={() => selectWorkflow()}
-        title={workflowId && `Workflow #${workflowId}`}
-        width="min(680px, 100vw)"
+        title="Workflow details"
+        width="min(100vw, 720px)"
+        open={Boolean(selected)}
+        onClose={() => select(null)}
       >
-        {workflowId && (
+        {selected && (
           <WorkflowContents
-            id={workflowId}
-            tasksPage={tasksPage}
-            onSelect={selectWorkflow}
-            onTasksPage={(page) => setPage('tasksPage', page)}
+            id={selected}
+            page={tasksPage}
+            select={select}
+            setPage={(p) => change({ tasksPage: p })}
           />
         )}
       </Drawer>

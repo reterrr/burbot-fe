@@ -4,11 +4,13 @@ import { localReviewEnabled } from '../../../app/studio'
 import { SnapshotLink } from '../../monitoring/SnapshotLink'
 import { snapshotSelectorContext } from '../../monitoring/snapshot-api'
 import { positiveId } from '../api/task-client'
+import { TaskReason } from '../components/TaskReason'
+import { EvidenceComparison } from '../components/EvidenceValues'
+import { TechnicalDiagnostics } from '../../business/Identity'
+import { semanticText } from '../../business/identity'
 import { TaskActions } from '../components/TaskActions'
 import {
-  JsonValue,
   RequestFailure,
-  StatusTag,
   TaskHeader,
   TaskLoading,
   TaskReferences,
@@ -54,33 +56,32 @@ export default function TaskDetailsPage() {
       reference.role === 'target',
   )
   const objectId = objectTarget?.reference_id ?? review?.businessObject?.id
-  const snapshotSourceId = review?.snapshot?.source_id ?? source?.reference_id
-  const snapshotId =
-    review?.snapshot?.id ??
-    task.references.find(
-      (reference) => reference.reference_type === 'source_snapshot',
-    )?.reference_id
+  const snapshotRef = task.references.find(
+    (reference) => reference.reference_type === 'source_snapshot',
+  )
+  const snapshotSourceId =
+    review?.snapshot?.source_id ??
+    (snapshotRef &&
+      task.display?.referenceDisplays?.[snapshotRef.id]?.sourceId) ??
+    (!task.display ? source?.reference_id : undefined)
+  const snapshotId = review?.snapshot?.id ?? snapshotRef?.reference_id
   const historyQuery = new URLSearchParams({
     workflow: String(task.workflow_id),
   })
-  if (source) historyQuery.set('source', String(source.reference_id))
+  const workflowSource = task.display?.source?.id ?? source?.reference_id
+  if (workflowSource) historyQuery.set('source', String(workflowSource))
 
   return (
     <div className="task-page">
       <TaskHeader
         title={titleOf(task)}
         back={back}
-        subtitle={
-          <>
-            <span className="task-mono">Task #{task.id}</span>
-            <StatusTag status={task.status} />
-          </>
-        }
         actions={<TaskActions task={task} />}
       />
       <div className="task-detail-grid">
         <div className="task-stack">
           <Card title="Task details" size="small">
+            <TaskReason task={task} review={review} />
             <Descriptions
               size="small"
               column={{ xs: 1, sm: 2 }}
@@ -103,7 +104,7 @@ export default function TaskDetailsPage() {
                   label: 'Workflow',
                   children: (
                     <Link to={`/tasks/history?${historyQuery}`}>
-                      #{task.workflow_id}
+                      View workflow history
                     </Link>
                   ),
                 },
@@ -164,12 +165,25 @@ export default function TaskDetailsPage() {
                 },
               ]}
             />
-            {task.description && (
+            {semanticText(task.description) && (
               <Typography.Paragraph className="task-description">
                 {task.description}
               </Typography.Paragraph>
             )}
           </Card>
+          {reviewQuery.isError &&
+            hasMonitoringJob &&
+            localReviewEnabled &&
+            (reviewQuery.error?.statusCode === 404 ? (
+              <p>No field comparison was recorded for this task.</p>
+            ) : (
+              <RequestFailure
+                message="Could not load the recorded evidence"
+                error={reviewQuery.error}
+                retry={() => void reviewQuery.refetch()}
+              />
+            ))}
+          {review && <EvidenceComparison review={review} />}
           {hasReview(task) && (
             <Card title="Monitoring evidence" size="small">
               <div className="task-review-link">
@@ -189,13 +203,15 @@ export default function TaskDetailsPage() {
               </div>
             </Card>
           )}
-          {task.metadata_json && (
-            <Card title="Metadata" size="small">
-              <JsonValue value={task.metadata_json} />
-            </Card>
-          )}
+          <TechnicalDiagnostics>
+            Task {task.id} · Workflow {task.workflow_id}
+          </TechnicalDiagnostics>
         </div>
-        <TaskReferences references={task.references} review={review} />
+        <TaskReferences
+          references={task.references}
+          review={review}
+          display={task.display}
+        />
       </div>
     </div>
   )

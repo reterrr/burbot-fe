@@ -6,6 +6,12 @@ import { useEffect } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { inboxStatuses, taskReasons, taskTypes } from '../api/contracts'
 import type { InboxFilters, InboxTask } from '../api/contracts'
+import {
+  RelatedObjects,
+  SourceIdentity,
+  TechnicalDiagnostics,
+} from '../../business/Identity'
+import { sourceName } from '../../business/identity'
 import { positiveId } from '../api/task-client'
 import type { TaskApiError } from '../api/task-client'
 import { readInboxFilters, taskResources } from '../api/task-provider'
@@ -37,7 +43,15 @@ const toFilters = (values: InboxFilters) =>
       value: value.trim(),
     }))
 
-export default function InboxPage({ unbound = false }: { unbound?: boolean }) {
+export default function InboxPage({
+  unbound = false,
+  bySource = false,
+  completed = false,
+}: {
+  unbound?: boolean
+  bySource?: boolean
+  completed?: boolean
+}) {
   const { pathname, search } = useLocation()
   const navigate = useNavigate()
   const { query: countQuery } = useInboxCount()
@@ -57,9 +71,23 @@ export default function InboxPage({ unbound = false }: { unbound?: boolean }) {
     filters: {
       mode: 'server',
       defaultBehavior: 'replace',
-      permanent: unbound
-        ? [{ field: 'type', operator: 'eq', value: 'resolve_observation' }]
-        : [],
+      permanent: [
+        ...(unbound
+          ? [
+              {
+                field: 'type',
+                operator: 'eq' as const,
+                value: 'resolve_observation',
+              },
+            ]
+          : []),
+        ...(bySource
+          ? [{ field: 'order', operator: 'eq' as const, value: 'source' }]
+          : []),
+        ...(completed
+          ? [{ field: 'queue', operator: 'eq' as const, value: 'completed' }]
+          : []),
+      ],
     },
     onSearch: toFilters,
     errorNotification: false,
@@ -73,6 +101,9 @@ export default function InboxPage({ unbound = false }: { unbound?: boolean }) {
   useEffect(() => {
     const active = readInboxFilters(filters)
     form?.setFieldsValue({
+      search: active.search,
+      order: active.order,
+      finding: active.finding,
       status: active.status,
       type: active.type,
       reason: active.reason,
@@ -95,25 +126,50 @@ export default function InboxPage({ unbound = false }: { unbound?: boolean }) {
 
   const fromInbox = { inboxPath: pathname, inboxSearch: search }
   const columns: TableColumnsType<InboxTask> = [
-    {
-      title: 'ID',
-      dataIndex: 'id',
-      width: 78,
-      responsive: ['sm'],
-      render: (id) => <span className="task-mono">#{id}</span>,
-    },
+    ...(bySource || readInboxFilters(filters).order
+      ? [
+          {
+            title: 'Group',
+            key: 'group',
+            render: (_: unknown, task: InboxTask, index: number) => {
+              const mode = bySource ? 'source' : readInboxFilters(filters).order
+              const group = (t: InboxTask) =>
+                mode === 'source'
+                  ? sourceName(t.display?.source)
+                  : mode === 'reason'
+                    ? label(
+                        typeof t.metadata_json?.evidenceStatus === 'string'
+                          ? t.metadata_json.evidenceStatus
+                          : t.reason || 'Reason not recorded',
+                      )
+                    : mode === 'status'
+                      ? label(t.status)
+                      : new Date(t.created_at).toLocaleDateString()
+              const previous = tableProps.dataSource?.[index - 1]
+              return !previous ||
+                group(previous) !== group(task) ||
+                (mode === 'source' && previous.source_id !== task.source_id) ? (
+                <strong>{group(task)}</strong>
+              ) : null
+            },
+          },
+        ]
+      : []),
     {
       title: 'Title',
       key: 'title',
       render: (_, task) => (
-        <Link
-          className="task-row-title"
-          to={`/tasks/${task.id}`}
-          state={fromInbox}
-          onClick={(event) => event.stopPropagation()}
-        >
-          {titleOf(task)}
-        </Link>
+        <div>
+          <Link
+            className="task-row-title"
+            to={`/tasks/${task.id}`}
+            state={fromInbox}
+            onClick={(event) => event.stopPropagation()}
+          >
+            {titleOf(task)}
+          </Link>
+          <RelatedObjects objects={task.display?.objects} />
+        </div>
       ),
     },
     {
@@ -138,10 +194,9 @@ export default function InboxPage({ unbound = false }: { unbound?: boolean }) {
     },
     {
       title: 'Source',
-      dataIndex: 'source_id',
-      width: 86,
+      key: 'source',
       responsive: ['md'],
-      render: (id) => <span className="task-mono">#{id}</span>,
+      render: (_, task) => <SourceIdentity source={task.display?.source} />,
     },
     {
       title: 'Created',
@@ -173,9 +228,21 @@ export default function InboxPage({ unbound = false }: { unbound?: boolean }) {
   return (
     <div className="task-page">
       <TaskHeader
-        title={unbound ? 'Unbound observations' : 'Task inbox'}
+        title={
+          completed
+            ? 'Completed tasks'
+            : bySource
+              ? 'Tasks by source'
+              : unbound
+                ? 'Unbound observations'
+                : 'Open tasks'
+        }
         subtitle={
-          unbound ? undefined : 'Actionable tasks from active source workflows.'
+          completed
+            ? 'Completed decisions across source workflows.'
+            : bySource
+              ? 'The open task queue grouped by its recorded source.'
+              : 'Actionable tasks from active source workflows.'
         }
         actions={
           <Button
@@ -188,13 +255,18 @@ export default function InboxPage({ unbound = false }: { unbound?: boolean }) {
         }
       />
       <Form {...searchFormProps} layout="vertical" className="task-filters">
-        <Form.Item name="status" label="Status">
-          <Select
-            allowClear
-            options={filterOptions(inboxStatuses)}
-            placeholder="Any status"
-          />
+        <Form.Item name="search" label="Search">
+          <Input allowClear placeholder="Name, field or source URL" />
         </Form.Item>
+        {!completed && (
+          <Form.Item name="status" label="Status">
+            <Select
+              allowClear
+              options={filterOptions(inboxStatuses)}
+              placeholder="Any status"
+            />
+          </Form.Item>
+        )}
         {!unbound && (
           <Form.Item name="type" label="Task type">
             <Select
@@ -204,6 +276,20 @@ export default function InboxPage({ unbound = false }: { unbound?: boolean }) {
             />
           </Form.Item>
         )}
+        <Form.Item name="finding" label="Finding">
+          <Select
+            allowClear
+            options={filterOptions([
+              'INITIAL_EVIDENCE',
+              'CHANGED',
+              'UNCHANGED',
+              'MISSING',
+              'AMBIGUOUS',
+              'CONFLICT',
+              'EXTRACTION_FAILED',
+            ])}
+          />
+        </Form.Item>
         <Form.Item name="reason" label="Reason">
           <Select
             allowClear
@@ -211,12 +297,22 @@ export default function InboxPage({ unbound = false }: { unbound?: boolean }) {
             placeholder="Any reason"
           />
         </Form.Item>
-        <Form.Item name="source_id" label="Source ID" rules={[idRule]}>
-          <Input inputMode="numeric" allowClear placeholder="Source ID" />
-        </Form.Item>
-        <Form.Item name="task_id" label="Task ID" rules={[idRule]}>
-          <Input inputMode="numeric" allowClear placeholder="Task ID" />
-        </Form.Item>
+        {!bySource && (
+          <Form.Item name="order" label="Group by">
+            <Select
+              allowClear
+              options={filterOptions(['source', 'reason', 'status', 'date'])}
+            />
+          </Form.Item>
+        )}
+        <TechnicalDiagnostics>
+          <Form.Item name="source_id" label="Source ID" rules={[idRule]}>
+            <Input inputMode="numeric" allowClear placeholder="Source ID" />
+          </Form.Item>
+          <Form.Item name="task_id" label="Task ID" rules={[idRule]}>
+            <Input inputMode="numeric" allowClear placeholder="Task ID" />
+          </Form.Item>
+        </TechnicalDiagnostics>
         <div className="task-filter-actions">
           <Button type="primary" htmlType="submit">
             Apply filters

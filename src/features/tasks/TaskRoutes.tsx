@@ -22,18 +22,20 @@ export default function TaskRoutes() {
   return (
     <Layout className="task-workspace">
       <Layout.Content className="task-content">
-        {localReviewEnabled && (
-          <nav className="monitoring-nav" aria-label="Task navigation">
+        <nav className="monitoring-nav" aria-label="Task navigation">
+          <NavLink to="/tasks/all">Open tasks</NavLink>
+          {localReviewEnabled && (
             <NavLink to="/tasks" end>
               By business object
             </NavLink>
+          )}
+          <NavLink to="/tasks/by-source">By source</NavLink>
+          <NavLink to="/tasks/history">Workflow history</NavLink>
+          <NavLink to="/tasks/completed">Completed tasks</NavLink>
+          {localReviewEnabled && (
             <NavLink to="/tasks/unbound">Unbound observations</NavLink>
-            <NavLink to="/monitoring/attention?issue=job_failed">
-              Source-level issues
-            </NavLink>
-            <NavLink to="/tasks/all">All tasks</NavLink>
-          </nav>
-        )}
+          )}
+        </nav>
         <Suspense fallback={<TaskLoading />}>
           <Routes>
             <Route
@@ -49,6 +51,14 @@ export default function TaskRoutes() {
                   <InboxPage />
                 )
               }
+            />
+            <Route
+              path="by-source"
+              element={<InboxPage key="source" bySource />}
+            />
+            <Route
+              path="completed"
+              element={<InboxPage key="completed" completed />}
             />
             <Route path="all" element={<InboxPage key="all" />} />
             <Route

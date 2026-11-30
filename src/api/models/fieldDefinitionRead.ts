@@ -14,6 +14,7 @@ export interface FieldDefinitionRead {
   version_id: number;
   key: string;
   label: string;
+  description?: string | null;
   status: BusinessDefinitionStatus;
   definition: FieldDefinitionReadDefinition;
 }

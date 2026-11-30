@@ -15,9 +15,15 @@ export const FIELD_TYPES = [
   'JSON',
   'Reference',
   'Source',
+  'List',
 ] as const
 export const FIELD_OPTIONS = [
   'persistent_key',
+  'label',
+  'description',
+  'min_items',
+  'max_items',
+  'unique_items',
   'nullable',
   'unique',
   'index',
@@ -53,6 +59,7 @@ export const TYPE_NAMES: Record<string, string> = {
   json: 'JSON',
   reference: 'Reference',
   source: 'Source',
+  list: 'List',
   str: 'String',
   int: 'Integer',
   bool: 'Boolean',

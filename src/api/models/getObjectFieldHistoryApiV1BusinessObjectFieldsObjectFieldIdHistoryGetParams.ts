@@ -17,4 +17,5 @@ offset?: number;
  * @maximum 500
  */
 limit?: number;
+display?: boolean;
 };

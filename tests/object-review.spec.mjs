@@ -134,13 +134,13 @@ test('object inbox pages on the server and opens one review across both sources'
   const row = page.getByRole('row').filter({ hasText: object.name })
   await expect(row.getByRole('link', { name: object.name })).toHaveCount(1)
   await expect(row).toContainText('PR_POD_001')
-  await expect(row).toContainText('BusinessObject #291')
+  await expect(row).not.toContainText("BusinessObject #291")
   await expect(row).toContainText('High')
   await expect(row.getByRole('cell', { name: '3', exact: true })).toBeVisible()
   await expect(row.getByRole('cell', { name: '2', exact: true })).toBeVisible()
   await page.getByTitle('2', { exact: true }).click()
   await expect(
-    page.getByRole('link', { name: 'BusinessObject #311' }),
+    page.getByRole('link', { name: /Unnamed/ }),
   ).toBeVisible()
   expect(reads.at(-1)).toBe('20')
   await page.getByTitle('1', { exact: true }).click()
@@ -187,7 +187,7 @@ test('object finding history uses the captured selector and snapshot and complet
     status = route.request().postDataJSON().status
     return route.fulfill({ json: { id: 155, status } })
   })
-  await page.route('**/backend/tasks/155', (route) =>
+  await page.route('**/backend/tasks/155?display=true', (route) =>
     route.fulfill({
       json: {
         id: 155,
@@ -355,7 +355,7 @@ test('object finding history uses the captured selector and snapshot and complet
   await page.getByRole('link', { name: 'Open object review' }).click()
   await expect(page).toHaveURL(/#\/tasks\/objects\/291\?task=155$/)
   await page.getByText('Finding history', { exact: true }).click()
-  await page.getByRole('button', { name: 'Open snapshot #15' }).click()
+  await page.locator('[data-snapshot-id="15"]').click()
   await expect(page.getByText('Opened in Firefox')).toBeVisible()
   expect(commands[0]).toMatchObject({
     sourceId: 57,
@@ -392,7 +392,7 @@ test('object finding history uses the captured selector and snapshot and complet
   })
   await expect(selector).toBeVisible()
   await selector.getByRole('button', { name: 'Close' }).click()
-  await inspector.getByRole('button', { name: 'Open snapshot #15' }).click()
+  await inspector.locator('[data-snapshot-id="15"]').click()
   await expect(inspector.getByText('Opened in Firefox')).toBeVisible()
   await expect(page).toHaveURL(/#\/tasks\/objects\/291\?task=155$/)
   expect(commands).toHaveLength(2)
@@ -417,7 +417,7 @@ test('object finding history uses the captured selector and snapshot and complet
     .getByRole('button', { name: 'Complete review', exact: true })
     .click()
   await page
-    .getByRole('dialog', { name: 'Complete review #155?' })
+    .getByRole('dialog', { name: 'Complete this review?' })
     .getByRole('button', { name: 'Complete review', exact: true })
     .click()
   await expect(
@@ -464,9 +464,10 @@ test('unbound observations and source failures have direct filtered navigation',
     page.getByRole('heading', { name: 'Unbound observations' }),
   ).toBeVisible()
   await expect.poll(() => requests.at(-1)).toBe('resolve_observation')
-  await page.getByRole('link', { name: 'Source-level issues' }).click()
-  await expect.poll(() => requests.at(-1)).toBe('job_failed')
-  await page.getByRole('link', { name: 'Objects requiring attention' }).click()
+  await page.getByRole('link',{name:'Monitoring',exact:true}).click()
+  await page.getByRole('link',{name:'Failed checks',exact:true}).click()
+  await expect(page).toHaveURL(/monitoring\/checks\/failed$/)
+  await page.getByRole('link', { name: 'Tasks',exact:true }).click()
   await expect(
     page.getByRole('heading', { name: 'Tasks by business object' }),
   ).toBeVisible()

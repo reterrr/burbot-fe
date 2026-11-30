@@ -30,6 +30,7 @@ const RevisionStudio = lazy(() =>
     default: module.RevisionStudio,
   })),
 )
+const ObjectPage = lazy(() => import('./features/business/ObjectPage'))
 const DataView = lazy(() =>
   import('./views/DataView').then((module) => ({ default: module.DataView })),
 )
@@ -50,7 +51,7 @@ function App() {
       ? 'Workflow history'
       : pathname.startsWith('/tasks')
         ? 'Task management'
-        : pathname === '/objects'
+        : pathname.startsWith('/objects')
           ? 'Business objects'
           : pathname === '/revisions'
             ? 'Program workspace'
@@ -204,8 +205,8 @@ function App() {
                       ? 'is-active'
                       : ''
                   }
-                  aria-label="Task inbox"
-                  data-tooltip="Task inbox"
+                  aria-label="Tasks"
+                  data-tooltip="Tasks"
                 >
                   <Inbox size={21} strokeWidth={1.7} />
                   <Suspense fallback={null}>
@@ -269,6 +270,7 @@ function App() {
                   />
                 }
               />
+              <Route path="/objects/:objectId" element={<ObjectPage />} />
               <Route
                 path="/objects"
                 element={

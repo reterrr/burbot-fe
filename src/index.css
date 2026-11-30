@@ -1,6 +1,11 @@
 :root {
   font-family:
-    Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    Inter,
+    ui-sans-serif,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
   color: #d8dce7;
   background: #0d0f13;
   font-synthesis: none;
@@ -71,4 +76,63 @@ textarea:focus-visible {
   background: #434a59;
   border: 3px solid transparent;
   background-clip: padding-box;
+}
+.business-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  margin: 12px 0;
+}
+.business-facts dt,
+.business-paths small,
+.business-url {
+  font-size: 0.84em;
+  color: var(--text-secondary, #a1a8b8);
+}
+.business-facts dd {
+  margin: 3px 0;
+  overflow-wrap: anywhere;
+}
+.business-url {
+  display: block;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.business-paths {
+  list-style: none;
+  padding-inline-start: 0;
+  margin: 6px 0;
+}
+.business-paths li + li {
+  margin-top: 5px;
+}
+.business-failure {
+  border-inline-start: 3px solid #c44737;
+  padding: 8px 14px;
+  margin: 12px 0;
+}
+.business-failure p {
+  margin: 5px 0;
+}
+.business-diagnostics,
+.business-long {
+  margin: 8px 0;
+  font-size: 0.95em;
+}
+.business-diagnostics summary,
+.business-long summary {
+  cursor: pointer;
+}
+.business-long p,
+.task-evidence-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.task-evidence-text del {
+  background: #ffe0dc;
+  color: #812619;
+}
+.task-evidence-text ins {
+  background: #d7f0db;
+  color: #145d27;
 }

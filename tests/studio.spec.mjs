@@ -92,13 +92,14 @@ test('Inbox pages and filters are server queries and survive navigation', async 
       },
     })
   })
-  await page.route('**/backend/tasks/42', (route) =>
+  await page.route('**/backend/tasks/42?display=true', (route) =>
     route.fulfill({ json: detail() }),
   )
   await page.goto('/#/tasks/all')
-  await expect(page.getByRole('heading', { name: 'Task inbox' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Open tasks' })).toBeVisible()
   await expect(page.getByTestId('task-inbox-count')).toHaveText('23')
   await expect(page.getByRole('link', { name: 'Review task 41' })).toBeVisible()
+  await page.getByText("Technical diagnostics",{exact:true}).click()
   await page.getByRole('textbox', { name: 'Source ID' }).fill('7')
   await page.getByRole('button', { name: 'Apply filters' }).click()
   await expect
@@ -115,6 +116,7 @@ test('Inbox pages and filters are server queries and survive navigation', async 
   ).toBeVisible()
   await page.goBack()
   await expect(page.getByRole('link', { name: 'Review task 42' })).toBeVisible()
+  await page.getByText("Technical diagnostics",{exact:true}).click()
   await expect(page.getByRole('textbox', { name: 'Source ID' })).toHaveValue(
     '7',
   )
@@ -155,7 +157,7 @@ test('status mutations are pessimistic and refresh details and the count', async
   await page.route('**/backend/tasks/inbox/count', (route) =>
     route.fulfill({ json: count }),
   )
-  await page.route('**/backend/tasks/42', (route) => {
+  await page.route('**/backend/tasks/42?display=true', (route) => {
     reads++
     return route.fulfill({
       json: {
@@ -186,7 +188,7 @@ test('status mutations are pessimistic and refresh details and the count', async
   await expect.poll(() => reads).toBeGreaterThan(initialReads)
   await page.getByRole('button', { name: 'Complete', exact: true }).click()
   await expect(
-    page.getByRole('dialog', { name: 'Complete task #42?' }),
+    page.getByRole('dialog', { name: 'Complete this task?' }),
   ).toBeVisible()
   expect(status).toBe('in_progress')
   await page
@@ -211,7 +213,7 @@ for (const code of [422, 409]) {
       code === 409
         ? 'Workflow 9 is no longer active'
         : 'Cannot transition task 42 to in_progress'
-    await page.route('**/backend/tasks/42', (route) =>
+    await page.route('**/backend/tasks/42?display=true', (route) =>
       route.fulfill({
         json:
           code === 409 && attempted
@@ -229,7 +231,7 @@ for (const code of [422, 409]) {
     await expect(
       page.getByText(code === 409 ? 'Cancelled' : 'Pending', { exact: true }),
     ).toBeVisible()
-    await expect(page.getByText('Task #42 · In progress')).toHaveCount(0)
+    await expect(page.getByText('Task status updated · In progress')).toHaveCount(0)
   })
 }
 
@@ -237,7 +239,7 @@ test('review renders evidence and handles missing records and rejected tokens', 
   page,
 }) => {
   let response = 'CHANGED'
-  await page.route('**/backend/tasks/42', (route) =>
+  await page.route('**/backend/tasks/42?display=true', (route) =>
     route.fulfill({ json: detail() }),
   )
   await page.route('**/backend/monitoring/reviews/42', (route) => {
@@ -335,7 +337,7 @@ test('reference evidence shows readable task references and requires semantic va
     references: taskReferences,
     allowed_statuses: pendingActions,
   }
-  await page.route(`**/backend/tasks/${taskId}`, (route) =>
+  await page.route(`**/backend/tasks/${taskId}?display=true`, (route) =>
     route.fulfill({ json: record }),
   )
   await page.route(`**/backend/monitoring/reviews/${taskId}`, (route) =>
@@ -396,20 +398,16 @@ test('reference evidence shows readable task references and requires semantic va
   await expect(
     list.getByText('Projekt · Funding notice', { exact: true }),
   ).toBeVisible()
-  await expect(list.getByText('#999', { exact: true })).toBeVisible()
+  await expect(list.getByText('Name not configured').first()).toBeVisible()
+  await expect(list.getByText('#999')).toHaveCount(0)
 
   await page.getByRole('link', { name: 'Open evidence review' }).click()
   const evidence = page.getByTestId('evidence-comparison')
   await expect(
     evidence.getByText('reference → Project', { exact: true }),
   ).toBeVisible()
-  await expect(
-    evidence.getByText('project_id ·', { exact: true }),
-  ).toBeVisible()
-  await expect(evidence.getByText('Source #572', { exact: true })).toBeVisible()
-  await expect(evidence.getByText('Slot #8608', { exact: true })).toBeVisible()
-  await expect(evidence.getByText('Value record #3639')).toBeVisible()
-  await expect(evidence.getByText('BusinessObject #291')).toBeVisible()
+  await expect(evidence.getByText('Business object · Funding notice')).toBeVisible()
+  await expect(evidence.getByText(/(?:Source|Slot|Value record|BusinessObject) #\d+/)).toHaveCount(0)
   await expect(evidence.getByText(projectName, { exact: true })).toHaveCount(2)
   await expect(
     evidence.getByText(
@@ -420,7 +418,7 @@ test('reference evidence shows readable task references and requires semantic va
     evidence.getByText('Recorded evidence matches', { exact: false }),
   ).toHaveCount(0)
   await expect(
-    evidence.getByRole('button', { name: 'Copy ID' }).first(),
+    evidence.locator('summary').filter({hasText:'Technical diagnostics'}).first(),
   ).toBeVisible()
 })
 
@@ -466,7 +464,7 @@ test('review inspects the captured selector, match counts, and snapshot without 
     ],
   }
   const reviewMethods = []
-  await page.route('**/backend/tasks/42', (route) =>
+  await page.route('**/backend/tasks/42?display=true', (route) =>
     route.fulfill({ json: detail() }),
   )
   await page.route('**/backend/monitoring/reviews/42', (route) => {
@@ -578,12 +576,13 @@ test('review inspects the captured selector, match counts, and snapshot without 
   await expect(candidates.getByText('Unverified', { exact: true })).toBeVisible()
   await expect(candidates.getByText('CSS path', { exact: true })).toBeVisible()
   await expect(candidates.getByText('#deadline', { exact: true })).toBeVisible()
-  await expect(candidates.getByText('Snapshot #16', { exact: true })).toBeVisible()
+  await expect(page.locator('[data-snapshot-id="16"]')).toBeVisible()
   await expect(candidates.getByText('<b>Observed literal</b>', { exact: true })).toBeVisible()
   await expect(candidates.locator('b')).toHaveCount(0)
   const selector = page.getByRole('region', { name: 'Selector', exact: true })
   await expect(selector.getByText('Version 3', { exact: true })).toBeVisible()
   await expect(selector.getByText('Superseded', { exact: true })).toBeVisible()
+  await selector.locator("summary").filter({hasText:"Technical diagnostics"}).click()
   await selector.getByRole('button', { name: 'Copy selector UUID' }).click()
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
     uuid(1),
@@ -616,7 +615,8 @@ test('review inspects the captured selector, match counts, and snapshot without 
   const inspector = page.getByRole('dialog', {
     name: 'SelectorTree · Version 3',
   })
-  await expect(inspector.getByText(uuid(2))).toBeVisible()
+  await inspector.getByText("Technical diagnostics",{exact:true}).click()
+  await expect(inspector.getByText(uuid(2),{exact:false})).toBeVisible()
   await inspector.getByRole('button', { name: /Recipe 1/ }).click()
   await inspector.getByRole('button', { name: /Part 1/ }).click()
   await expect(
@@ -637,10 +637,10 @@ test('review inspects the captured selector, match counts, and snapshot without 
     page.getByRole('link', { name: 'Open original website' }),
   ).toHaveAttribute('href', sourceUrl)
   await expect(
-    page.getByRole('link', { name: 'Source #7 workflow history' }),
+    page.getByRole('link', { name: 'Source workflow history' }),
   ).toHaveAttribute('href', '#/tasks/history?source=7')
   await expect(
-    page.getByRole('button', { name: 'Open snapshot #16' }),
+    page.locator('[data-snapshot-id="16"]'),
   ).toBeVisible()
   expect(reviewMethods).toEqual(['GET'])
 })
@@ -653,6 +653,7 @@ test('Workflow History exposes superseded workflows and their historical tasks',
     source_id: 7,
     source_snapshot_id: 15,
     key: 'source_processing',
+    display:{source:{id:7,name:'Programme notice',url:'https://example.org/programme'},snapshotAt:date},
     previous_workflow_id: null,
     status: 'superseded',
     created_at: date,
@@ -665,12 +666,14 @@ test('Workflow History exposes superseded workflows and their historical tasks',
     id: 9,
     source_snapshot_id: 16,
     status: 'active',
+    superseded_at:null,
     previous_workflow_id: 8,
   }
-  await page.route(/\/backend\/tasks\/sources\/7\/workflows\?/, (route) =>
+  await page.route('**/backend/monitoring/workflow-checks?*', route => route.fulfill({ json: {} }))
+  await page.route(/\/backend\/tasks\/workflows\?/, (route) =>
     route.fulfill({ json: paged([active, old]) }),
   )
-  await page.route('**/backend/tasks/workflows/8', (route) =>
+  await page.route('**/backend/tasks/workflows/8?display=true', (route) =>
     route.fulfill({ json: old }),
   )
   await page.route(/\/backend\/tasks\/workflows\/8\/tasks\?/, (route) =>
@@ -680,12 +683,11 @@ test('Workflow History exposes superseded workflows and their historical tasks',
   await expect(page.getByText('Superseded', { exact: true })).toBeVisible()
   await expect(page.getByText('Active', { exact: true })).toBeVisible()
   await page
-    .getByRole('row')
-    .filter({ hasText: 'Superseded' })
-    .getByRole('button', { name: '#8' })
+    .locator('.ant-card').filter({hasText:'Superseded'})
+    .getByRole('button',{name:/Source workflow/})
     .click()
   await expect(
-    page.getByRole('dialog').getByText('Workflow #8', { exact: true }),
+    page.getByRole('dialog',{name:'Workflow details'}).getByText('Superseded',{exact:true}).first(),
   ).toBeVisible()
   await expect(page.getByRole('link', { name: 'Review task 39' })).toBeVisible()
   await page.reload()
@@ -743,7 +745,7 @@ test('Business routes keep the selected model and its Monaco draft across Task n
     page.getByRole('combobox', { name: 'Business model' }),
   ).toHaveValue('2')
   await expect(editor).toContainText('PreservedDraft', { timeout: 20_000 })
-  await page.getByRole('link', { name: 'Task inbox', exact: true }).click()
+  await page.getByRole('link', { name: 'Tasks', exact:true }).click()
   await expect(
     page.getByRole('heading', { name: 'Tasks by business object' }),
   ).toBeVisible()

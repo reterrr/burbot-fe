@@ -4,11 +4,11 @@
  * Burbot Business Driver
  * OpenAPI spec version: 0.1.0
  */
-import type { Schema } from './schema';
+import type { SchemaInput } from './schemaInput';
 import type { SchemaRegisterRequestMetadataJson } from './schemaRegisterRequestMetadataJson';
 
 export interface SchemaRegisterRequest {
-  schema: Schema;
+  schema: SchemaInput;
   reason?: string | null;
   metadata_json?: SchemaRegisterRequestMetadataJson;
 }

@@ -60,7 +60,8 @@ export function assignValues(
   if (!Object.keys(byEntityField).length)
     throw new Error('Provide at least one field value to update.')
   const field_values: Record<string, unknown> = {},
-    expected_value_ids: Record<string, number | null> = {}
+    expected_value_ids: Record<string, number | null> = {},
+    expected_collection_revisions: Record<string, number> = {}
   for (const [id, value] of Object.entries(byEntityField)) {
     const slot = object.fields.find(
       (field) => field.business_entity_field_id === Number(id),
@@ -71,6 +72,15 @@ export function assignValues(
       )
     field_values[slot.object_field_id] = value
     expected_value_ids[slot.object_field_id] = slot.value_id ?? null
+    if (slot.collection_revision != null)
+      expected_collection_revisions[slot.object_field_id] =
+        slot.collection_revision
   }
-  return { field_values, expected_value_ids }
+  return {
+    field_values,
+    expected_value_ids,
+    ...(Object.keys(expected_collection_revisions).length > 0 && {
+      expected_collection_revisions,
+    }),
+  }
 }

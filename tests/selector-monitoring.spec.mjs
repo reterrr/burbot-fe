@@ -20,10 +20,10 @@ test('Studio displays Firefox monitoring observations and failed candidates from
   await expect(currentEvidence.getByText(current, { exact: true })).toHaveCount(0)
   await expect(candidates.getByText('Unverified', { exact: true })).toBeVisible()
   await expect(candidates.getByText('div.info-top p.wp-block-paragraph')).toBeVisible()
-  await expect(candidates.getByText('Snapshot #' + snapshotId)).toBeVisible()
+  await expect(page.locator(`[data-snapshot-id="${snapshotId}"]`)).toBeVisible()
   await expect(candidates.getByText('The selection quote no longer matches.').first()).toBeVisible()
   expect(await candidates.getByText(current, { exact: true }).first().textContent()).toBe(rawCandidate)
-  await expect(page.getByRole('button', { name: 'Open snapshot #' + snapshotId })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Open snapshot in Firefox' })).toBeVisible()
 
   await page.goto('/#/tasks/' + changedTaskId + '/review')
   await expect(comparison.getByText('Changed evidence', { exact: true })).toBeVisible()

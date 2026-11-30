@@ -27,13 +27,16 @@ import { businessFieldTitle, sourceTitle } from '../../monitoring/presentation'
 import { positiveId } from '../api/task-client'
 import { TaskActions } from '../components/TaskActions'
 import {
-  RecordId,
   RequestFailure,
   StatusTag,
   TaskHeader,
   TaskLoading,
   Timestamp,
 } from '../components/TaskPresentation'
+import { BusinessContextBreadcrumb } from '../../business/Identity'
+import { objectTitle } from '../../business/identity'
+import { EvidenceComparison } from '../components/EvidenceValues'
+import { fieldStatuses } from '../../monitoring/api'
 import { readPage } from '../presentation'
 
 const pageSize = 10
@@ -82,6 +85,17 @@ function FindingTable({
       size="small"
       columns={columns}
       dataSource={fields}
+      expandable={{
+        expandedRowRender: (f) => (
+          <EvidenceComparison
+            review={{
+              ...f,
+              evidenceStatus: fieldStatuses[f.status].evidence,
+              evidenceChanged: f.status === 'FIELD_CHANGED',
+            }}
+          />
+        ),
+      }}
       rowKey={(field) => `${field.checkId}:${field.selectorUuid}`}
       pagination={false}
       locale={{ emptyText: 'No recorded field details' }}
@@ -185,7 +199,10 @@ function SourceTask({
                 to={`/tasks/${task.id}`}
                 state={{ objectReviewBack: { to: pathname + search, state } }}
               >
-                Task #{task.id}
+                Review{' '}
+                {task.fields
+                  .map((f) => businessFieldTitle(f.businessField))
+                  .join(', ') || sourceTitle(task.source)}
               </Link>
               <Link to={`/monitoring/sources/${task.source.id}`}>
                 Source review
@@ -201,6 +218,24 @@ function SourceTask({
             review
           />
         </div>
+        <div>
+          Workflow · {task.workflowStatus} · Evidence review{' '}
+          {task.requiresReview ? 'required' : 'closed'}
+        </div>
+        <div>
+          Completing this task records the review outcome. Canonical field
+          values are edited separately.
+        </div>
+        <Link
+          to={
+            '/monitoring/sources/' +
+            task.source.id +
+            '?check=' +
+            task.originCheckId
+          }
+        >
+          View originating check
+        </Link>
         <FindingTable fields={task.fields} inspect={inspect} />
         <Collapse
           size="small"
@@ -305,13 +340,12 @@ export default function ObjectReviewPage() {
   return (
     <div className="task-page">
       <TaskHeader
-        title={object.name ?? `BusinessObject #${object.id}`}
+        title={objectTitle(object)}
         back={back}
         subtitle={
           <>
             {object.code && <span className="task-mono">{object.code}</span>}
-            <span>{object.entityName ?? `Entity #${object.entityId}`}</span>
-            {object.name && <RecordId id={object.id} prefix="BusinessObject" />}
+            <BusinessContextBreadcrumb object={object} />
           </>
         }
         actions={

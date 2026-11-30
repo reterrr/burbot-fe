@@ -36,11 +36,27 @@ export const taskStatuses = [
 
 export type TaskStatus = (typeof taskStatuses)[number]
 export type WorkflowStatus =
-  'active' | 'completed' | 'superseded' | 'failed' | 'cancelled'
+  | 'active'
+  | 'completed'
+  | 'superseded'
+  | 'failed'
+  | 'cancelled'
 export type TaskType = (typeof taskTypes)[number]
 export type TaskReason = (typeof taskReasons)[number]
 
+export interface TaskDisplay {
+  referenceDisplays?: Record<
+    string,
+    { label?: string | null; capturedAt?: string | null; sourceId?: number }
+  >
+  source?: import('../../business/identity').SourceRecord | null
+  objects?: import('../../business/identity').Identity[]
+  fields?: { id: number; name: string | null }[]
+  workflowStatus: WorkflowStatus
+  snapshotAt?: string | null
+}
 export interface Task {
+  display?: TaskDisplay | null
   id: number
   workflow_id: number
   type: TaskType
@@ -91,6 +107,10 @@ export interface InboxItem extends InboxContext {
 export type InboxTask = InboxContext & Task
 
 export interface InboxFilters {
+  finding?: EvidenceStatus
+  search?: string
+  order?: 'source' | 'reason' | 'status' | 'date'
+  queue?: 'completed'
   status?: (typeof inboxStatuses)[number]
   type?: TaskType
   reason?: TaskReason
@@ -110,6 +130,7 @@ export interface InboxPage extends Page<InboxItem> {
 }
 
 export interface Workflow {
+  display?: TaskDisplay | null
   id: number
   key: string
   source_id: number
@@ -132,6 +153,14 @@ export type EvidenceStatus =
   | 'EXTRACTION_FAILED'
 
 export interface MonitoringReview extends BusinessValueContext {
+  referenceDisplays?: Record<
+    number,
+    {
+      label?: string | null
+      capturedAt?: string | null
+      status?: string | null
+    }
+  > | null
   taskId: number
   taskStatus: TaskStatus
   previousObservationId: number | null

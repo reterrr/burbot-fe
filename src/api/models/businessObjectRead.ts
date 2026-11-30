@@ -4,10 +4,12 @@
  * Burbot Business Driver
  * OpenAPI spec version: 0.1.0
  */
+import type { BusinessDisplayContext } from './businessDisplayContext';
 import type { BusinessObjectFieldRead } from './businessObjectFieldRead';
 
 export interface BusinessObjectRead {
   archived_at?: string | null;
+  display?: BusinessDisplayContext | null;
   id: number;
   business_entity_id: number;
   created_at: string;
