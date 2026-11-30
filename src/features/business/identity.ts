@@ -9,7 +9,7 @@ export interface SourceRecord {
 
 const uuid = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i
 const internalTitle =
-  /(?:^|\b)(?:business\s*object|object|entity|field|source|snapshot|task|workflow|revision|slot|selector)\s*#\s*\d+\b|^#\d+$/i
+  /(?:^|\b)(?:business\s*object|business\s*model|model|object|entity|field|source|snapshot|task|workflow|revision|slot|selector)\s*#\s*\d+\b|^#\d+$/i
 
 export function semanticText(
   value?: string | null,
@@ -44,18 +44,30 @@ export function objectTitle(obj?: Identity | null) {
     objectName(obj),
   ].join(' · ')
 }
-export function fieldTitle(
-  field?: {
-    id?: number
-    name?: string | null
-    persistentKey?: string | null
-  } | null,
+interface DefinitionName {
+  id?: number | null
+  entity_id?: number
+  field_id?: number
+  name?: string | null
+  label?: string | null
+  key?: string | null
+  persistentKey?: string | null
+}
+export function definitionName(
+  record: DefinitionName | null | undefined,
+  kind: 'model' | 'entity' | 'field',
 ) {
+  const id = record?.field_id ?? record?.entity_id ?? record?.id
   return (
-    semanticText(field?.name, field?.id) ||
-    semanticText(field?.persistentKey) ||
-    'Unnamed field'
+    semanticText(record?.label, id) ||
+    semanticText(record?.name, id) ||
+    semanticText(record?.key, id) ||
+    semanticText(record?.persistentKey, id) ||
+    'Unnamed ' + kind
   )
+}
+export function fieldTitle(field?: DefinitionName | null) {
+  return definitionName(field, 'field')
 }
 export function sourceName(source?: SourceRecord | null) {
   const name = semanticText(source?.name, source?.id)

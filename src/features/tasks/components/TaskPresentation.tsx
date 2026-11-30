@@ -159,7 +159,7 @@ function referenceLabel(
     }
     case 'business_field':
       if (review.businessField?.id === id)
-        return review.businessField.name || review.businessField.persistentKey
+        return fieldTitle(review.businessField)
       break
     case 'business_object_field':
       if (review.businessObjectFieldId === id && review.businessField) {
@@ -169,7 +169,8 @@ function referenceLabel(
       }
       break
     case 'business_object':
-      if (review.businessObject?.id === id) return review.businessObject.name
+      if (review.businessObject?.id === id)
+        return semanticText(review.businessObject.name, id)
       break
   }
 }
@@ -207,7 +208,9 @@ export function TaskReferences({
             )
             const detail =
               (review && referenceLabel(reference, review)) ||
-              recorded?.label ||
+              (reference.reference_type === 'observation'
+                ? recorded?.label
+                : semanticText(recorded?.label, reference.reference_id)) ||
               (recorded?.capturedAt && (
                 <Timestamp value={recorded.capturedAt} />
               )) ||

@@ -15,7 +15,7 @@ import {
   Sparkles,
 } from 'lucide-react'
 import type { BusinessModel } from '../api/models'
-import { semanticText } from '../features/business/identity'
+import { semanticText, definitionName } from '../features/business/identity'
 import { business } from '../api/business'
 
 interface ModelsViewProps {
@@ -132,7 +132,7 @@ export function ModelsView({
     if (
       editing?.id == null ||
       !window.confirm(
-        `Delete model “${editing.name}”? The backend only permits deleting empty models.`,
+        `Delete model “${definitionName(editing, 'model')}”? The backend only permits deleting empty models.`,
       )
     )
       return
@@ -215,12 +215,8 @@ export function ModelsView({
               >
                 <Database size={15} />
                 <span>
-                  <strong>
-                    {semanticText(model.name) ||
-                      semanticText(model.key) ||
-                      'Unnamed model'}
-                  </strong>
-                  <small>{semanticText(model.key)}</small>
+                  <strong>{definitionName(model, 'model')}</strong>
+                  <small>{semanticText(model.key, model.id)}</small>
                 </span>
               </button>
             ))
@@ -276,9 +272,7 @@ export function ModelsView({
               <option value="">New model</option>
               {models.map((model) => (
                 <option key={model.id} value={model.id!}>
-                  {semanticText(model.name) ||
-                    semanticText(model.key) ||
-                    'Unnamed model'}
+                  {definitionName(model, 'model')}
                 </option>
               ))}
             </select>
@@ -292,7 +286,11 @@ export function ModelsView({
                 <Sparkles size={14} />
                 {editing ? 'MODEL SETTINGS' : 'NEW NAMESPACE'}
               </div>
-              <h1>{editing ? editing.name : 'Create a business model'}</h1>
+              <h1>
+                {editing
+                  ? definitionName(editing, 'model')
+                  : 'Create a business model'}
+              </h1>
               <p>
                 Start with a stable namespace. Entities, fields, relations, and
                 every future schema revision will live inside it.

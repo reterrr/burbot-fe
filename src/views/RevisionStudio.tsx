@@ -1,6 +1,6 @@
 import Editor, { type BeforeMount, type OnMount } from '@monaco-editor/react'
 import { Link } from 'react-router'
-import { semanticText } from '../features/business/identity'
+import { semanticText, definitionName } from '../features/business/identity'
 import {
   AlertTriangle,
   Braces,
@@ -390,7 +390,11 @@ export function RevisionStudio({
       <div className="revision-commandbar">
         <div className="breadcrumbs revision-breadcrumbs">
           <GitBranch size={14} />
-          <span>{selectedModel?.name ?? 'Unbound draft'}</span>
+          <span>
+            {selectedModel
+              ? definitionName(selectedModel, 'model')
+              : 'Unbound draft'}
+          </span>
           <ChevronRight size={13} />
           <strong>Program studio</strong>
         </div>
@@ -410,9 +414,7 @@ export function RevisionStudio({
             <option value="">Unbound draft</option>
             {models.map((model) => (
               <option key={model.id} value={model.id!}>
-                {semanticText(model.name) ||
-                  semanticText(model.key) ||
-                  'Unnamed model'}
+                {definitionName(model, 'model')}
               </option>
             ))}
           </select>

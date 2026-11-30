@@ -11,7 +11,7 @@ import {
   Timestamp,
 } from '../tasks/components/TaskPresentation'
 import { BusinessContextBreadcrumb, TechnicalDiagnostics } from './Identity'
-import { businessObjectRouteId, objectTitle } from './identity'
+import { businessObjectRouteId, objectTitle, fieldTitle } from './identity'
 
 export default function ObjectPage() {
   const id = businessObjectRouteId(useParams().objectId)
@@ -81,7 +81,12 @@ function ObjectDetails({ id }: { id: string }) {
             .filter((f) => f.fieldLabel?.toLowerCase() !== 'id')
             .map((f) => (
               <div key={f.object_field_id}>
-                <dt>{f.fieldLabel || 'Unnamed field'}</dt>
+                <dt>
+                  {fieldTitle({
+                    id: f.business_entity_field_id,
+                    label: f.fieldLabel,
+                  })}
+                </dt>
                 <dd>
                   {f.value_id == null ? (
                     'No canonical value'

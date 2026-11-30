@@ -701,7 +701,7 @@ test('Business routes keep the selected model and its Monaco draft across Task n
   const models = [
     {
       id: 1,
-      name: 'First model',
+      name: 'Model #1',
       key: 'first',
       metadata_json: null,
       description: null,
@@ -734,6 +734,8 @@ test('Business routes keep the selected model and its Monaco draft across Task n
     route.fulfill({ json: paged([]) }),
   )
   await page.goto('/#/models')
+  await expect(page.getByRole('button',{name:/first/}).first()).toBeVisible()
+  await expect(page.locator('body')).not.toContainText('Model #1')
   await expect(
     page.getByText('Second model', { exact: true }).first(),
   ).toBeVisible()

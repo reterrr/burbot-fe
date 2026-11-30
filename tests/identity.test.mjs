@@ -6,6 +6,7 @@ import {
   objectTitle,
   sourceName,
   fieldTitle,
+  definitionName,
   textChange,
   businessObjectRouteId,
 } from '../src/features/business/identity.ts'
@@ -24,6 +25,14 @@ test('missing names, technical titles and numeric identities never become object
     )
   }
   assert.equal(semanticText('Task #22'), undefined)
+  assert.equal(
+    definitionName({ id: 42, name: 'Model #42', key: 'grants' }, 'model'),
+    'grants',
+  )
+  assert.equal(
+    fieldTitle({ field_id: 42, label: 'Field #42', key: 'Obszar' }),
+    'Obszar',
+  )
   assert.equal(sourceName({ id: 22, name: '22' }), 'Unnamed source')
   assert.equal(businessObjectRouteId('9007199254740993'), '9007199254740993')
   assert.equal(businessObjectRouteId('9223372036854775808'), undefined)

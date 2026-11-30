@@ -4,7 +4,12 @@ import {
   BusinessContextBreadcrumb,
   TechnicalDiagnostics,
 } from '../features/business/Identity'
-import { objectTitle, semanticText } from '../features/business/identity'
+import {
+  objectTitle,
+  semanticText,
+  definitionName,
+  fieldTitle,
+} from '../features/business/identity'
 import type { BusinessObjectRead as DisplayObject } from '../api/models'
 import type { ValueDisplay } from '../features/monitoring/display-contracts'
 import { useEffect, useState, type FormEvent } from 'react'
@@ -232,11 +237,11 @@ function ObjectEditor({
             )
             return (
               <div className="field-label" key={field.field_id}>
-                <strong>{field.label || field.key}</strong>
+                <strong>{fieldTitle(field)}</strong>
                 <FieldInput
                   fieldId={field.field_id}
                   definition={field.definition}
-                  label={field.label || field.key}
+                  label={fieldTitle(field)}
                   value={values[field.key]}
                   display={slot?.display}
                   onChange={(value) =>
@@ -398,11 +403,7 @@ function EntityWorkspace({ entity }: { entity: EntityDefinitionRead }) {
     <div className="entity-workspace">
       <div className="data-heading">
         <Table2 size={18} />
-        <h2>
-          {semanticText(entity.label) ||
-            semanticText(entity.key) ||
-            'Unnamed entity'}
-        </h2>
+        <h2>{definitionName(entity, 'entity')}</h2>
         <span className="draft-pill">{entity.status}</span>
         <span className="context-spacer" />
         <button
@@ -410,7 +411,7 @@ function EntityWorkspace({ entity }: { entity: EntityDefinitionRead }) {
           disabled={busy}
           onClick={() =>
             setInspection({
-              title: `${entity.key} definition history`,
+              title: definitionName(entity, 'entity') + ' · Definition history',
               load: (offset) =>
                 business.entityHistory(entity.entity_id, offset),
               paginated: true,
@@ -424,7 +425,7 @@ function EntityWorkspace({ entity }: { entity: EntityDefinitionRead }) {
           disabled={busy}
           onClick={() =>
             setInspection({
-              title: `${entity.key} relations`,
+              title: definitionName(entity, 'entity') + ' · Relations',
               load: () => business.relations(entity.entity_id),
             })
           }
@@ -541,17 +542,15 @@ function EntityWorkspace({ entity }: { entity: EntityDefinitionRead }) {
                     <button
                       onClick={() =>
                         setInspection({
-                          title: `${entity.key}.${field.key} definition history`,
+                          title: fieldTitle(field) + ' · Definition history',
                           load: (offset) =>
                             business.fieldHistory(field.field_id, offset),
                           paginated: true,
                         })
                       }
                     >
-                      {field.label || field.key}
-                      <small>
-                        {String(field.definition.type)} · {field.persistent_key}
-                      </small>
+                      {fieldTitle(field)}
+                      <small>{String(field.definition.type)}</small>
                     </button>
                   </th>
                 ))}
@@ -596,7 +595,7 @@ function EntityWorkspace({ entity }: { entity: EntityDefinitionRead }) {
                               title:
                                 objectTitle(object.display) +
                                 ' · ' +
-                                (field.label || field.key) +
+                                fieldTitle(field) +
                                 ' value history',
                               load: (offset) =>
                                 business.valueHistory(
@@ -803,9 +802,7 @@ export function DataView({
           <option value="">Select a model</option>
           {models.map((model) => (
             <option key={model.id} value={model.id!}>
-              {semanticText(model.name) ||
-                semanticText(model.key) ||
-                'Unnamed model'}
+              {definitionName(model, 'model')}
             </option>
           ))}
         </select>
@@ -827,14 +824,8 @@ export function DataView({
           >
             <Table2 size={14} />
             <span>
-              <strong>
-                {semanticText(item.label) ||
-                  semanticText(item.key) ||
-                  'Unnamed entity'}
-              </strong>
-              <small>
-                {item.status} · {item.key}
-              </small>
+              <strong>{definitionName(item, 'entity')}</strong>
+              <small>{item.status}</small>
             </span>
           </button>
         ))}
