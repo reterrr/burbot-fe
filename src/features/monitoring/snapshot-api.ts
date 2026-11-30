@@ -31,7 +31,7 @@ export interface SnapshotOpenRequest {
   selectorContext?: SnapshotSelectorContext
 }
 
-export interface SnapshotAgent {
+export interface SnapshotViewer {
   agentId: string
   name: string
 }
@@ -55,11 +55,15 @@ const errorMessages: Record<string, string> = {
   STORAGE_UNAVAILABLE: 'Snapshot storage is unavailable.',
   SNAPSHOT_DIGEST_UNAVAILABLE: 'This capture has no stored integrity digest.',
   SNAPSHOT_AGENT_OFFLINE:
-    'No eligible Firefox agent is connected for this source.',
+    'No desktop Firefox Snapshot Viewer is connected for this source. Check Snapshot Viewer in Firefox Options.',
   SNAPSHOT_AGENT_REQUIRED:
-    'Choose the Firefox agent that should open this capture.',
+    'Choose the Firefox Snapshot Viewer that should open this capture.',
+  SNAPSHOT_VIEWER_REVOKED:
+    'The Firefox Snapshot Viewer token was revoked. Enter a new viewer token in Firefox Options.',
+  SNAPSHOT_VIEWER_NOT_AUTHORIZED:
+    'This Firefox profile needs a token with the snapshot.open capability.',
   SNAPSHOT_SOURCE_FORBIDDEN:
-    'This Firefox agent no longer has access to the source.',
+    'This Firefox Snapshot Viewer lacks access to the source.',
   SNAPSHOT_SELECTOR_CONTEXT_INVALID:
     'The recorded selector is unavailable for this capture.',
   SNAPSHOT_UNAVAILABLE: 'Firefox could not retrieve the archived capture.',
@@ -127,8 +131,8 @@ async function commandJson<T>(
 }
 
 export const snapshotBridge = {
-  agents: (sourceId: number) =>
-    commandJson<SnapshotAgent[]>(
+  viewers: (sourceId: number) =>
+    commandJson<SnapshotViewer[]>(
       `/monitoring/sources/${sourceId}/snapshot-agents`,
     ),
   open: (request: SnapshotOpenRequest) =>

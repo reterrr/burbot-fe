@@ -30,7 +30,7 @@ export default function OpenInFirefox({
   const [choosing, setChoosing] = useState(false)
   const [selected, setSelected] = useState<string>()
   const identify = useMutation({
-    mutationFn: () => snapshotBridge.agents(Number(sourceId)),
+    mutationFn: () => snapshotBridge.viewers(Number(sourceId)),
     networkMode: 'always',
   })
   const open = useMutation({
@@ -87,9 +87,9 @@ export default function OpenInFirefox({
     setSelected(undefined)
     open.reset()
     identify.mutate(undefined, {
-      onSuccess(agents) {
-        if (agents.length === 1) send(agents[0].agentId)
-        if (agents.length > 1) setChoosing(true)
+      onSuccess(viewers) {
+        if (viewers.length === 1) send(viewers[0].agentId)
+        if (viewers.length > 1) setChoosing(true)
       },
     })
   }
@@ -97,12 +97,12 @@ export default function OpenInFirefox({
   let feedback: string | undefined
   let tone: 'secondary' | 'success' | 'warning' | 'danger' = 'secondary'
   if (connecting) {
-    feedback = 'Connecting to Firefox agent…'
+    feedback = 'Connecting to Firefox Snapshot Viewer…'
   } else if (identify.isError) {
-    feedback = `Could not find Firefox agents. ${identify.error.message}`
+    feedback = `Could not find Firefox Snapshot Viewers. ${identify.error.message}`
     tone = 'danger'
   } else if (identify.data?.length === 0) {
-    feedback = 'Firefox extension offline. Connect an eligible agent and try again.'
+    feedback = snapshotCommandError('SNAPSHOT_AGENT_OFFLINE')
     tone = 'warning'
   } else if (open.isError) {
     feedback = `Could not send the snapshot command. ${open.error.message}`
@@ -145,7 +145,7 @@ export default function OpenInFirefox({
         )}
       </Space>
       <Modal
-        title={`Choose a Firefox agent for snapshot #${snapshotId}`}
+        title={`Choose a Firefox Snapshot Viewer for snapshot #${snapshotId}`}
         open={choosing}
         onCancel={() => setChoosing(false)}
         okText="Send command"
@@ -153,9 +153,9 @@ export default function OpenInFirefox({
         onOk={() => selected && send(selected)}
       >
         <Select
-          aria-label="Firefox agent"
+          aria-label="Firefox Snapshot Viewer"
           virtual={false}
-          placeholder="Choose a Firefox agent"
+          placeholder="Choose a Firefox Snapshot Viewer"
           style={{ width: '100%' }}
           value={selected}
           onChange={setSelected}

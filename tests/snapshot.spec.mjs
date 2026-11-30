@@ -177,11 +177,11 @@ test('with more than one agent the user chooses who receives the command', async
   const bridge = await mockBridge(page, { agents: () => [agent, otherAgent] })
   await page.goto(`/#${sourcePath}`)
   await openSnapshot(page).click()
-  const chooser = page.getByRole('dialog', { name: /Choose a Firefox agent/ })
+  const chooser = page.getByRole('dialog', { name: /Choose a Firefox Snapshot Viewer/ })
   const send = chooser.getByRole('button', { name: 'Send command' })
   await expect(send).toBeDisabled()
   expect(bridge.posts).toEqual([])
-  await chooser.getByRole('combobox', { name: 'Firefox agent' }).click()
+  await chooser.getByRole('combobox', { name: 'Firefox Snapshot Viewer' }).click()
   await page.getByRole('option', { name: otherAgent.name }).click()
   expect(bridge.posts).toEqual([])
   await send.click()
@@ -211,7 +211,7 @@ test('offline, failed, and expired commands show feedback and can be retried', a
   const button = openSnapshot(page)
   await button.click()
   await expect(
-    page.getByRole('status').filter({ hasText: 'Firefox extension offline' }),
+    page.getByRole('status').filter({ hasText: 'No desktop Firefox Snapshot Viewer is connected' }),
   ).toBeVisible()
   expect(bridge.posts).toEqual([])
   agents = [agent]
@@ -230,6 +230,26 @@ test('offline, failed, and expired commands show feedback and can be retried', a
   await expect(opened(page)).toBeVisible()
   expect(bridge.posts).toHaveLength(3)
   expect(new Set(bridge.posts.map(({ requestId }) => requestId)).size).toBe(3)
+})
+
+test('viewer authorization and revocation show the relevant recovery action', async ({ page }) => {
+  await mockSourceReview(page)
+  let forbidden = true
+  await mockBridge(page, {
+    create(route, { requestId }) {
+      return forbidden
+        ? route.fulfill({ status: 403, json: { detail: { code: 'SNAPSHOT_SOURCE_FORBIDDEN' } } })
+        : route.fulfill({ json: command(requestId, 'pending') })
+    },
+    status: (route, id) => route.fulfill({ json: command(id, 'failed', 'SNAPSHOT_VIEWER_REVOKED') }),
+  })
+  await page.goto(`/#${sourcePath}`)
+  await openSnapshot(page).click()
+  await expect(page.getByText('This Firefox Snapshot Viewer lacks access to the source.', { exact: false })).toBeVisible()
+  forbidden = false
+  await openSnapshot(page).click()
+  await expect(page.getByText(/Snapshot Viewer token was revoked/)).toBeVisible()
+  await expect(opened(page)).toHaveCount(0)
 })
 
 test('delivery and status timeouts can be retried without sending another command', async ({
