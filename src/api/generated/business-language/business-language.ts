@@ -19,7 +19,7 @@ import type {
   ExecuteRequest,
   ExecutionResult,
   HTTPValidationError,
-  Program
+  ProgramOutput
 } from '../../models';
 
 import { apiClient } from '../../client';
@@ -30,7 +30,7 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 export type compileProgramApiV1BusinessLanguageCompilePostResponse200 = {
-  data: Program
+  data: ProgramOutput
   status: 200
 }
 
@@ -128,7 +128,7 @@ export const useCompileProgramApiV1BusinessLanguageCompilePost = <TError = HTTPV
       return useMutation(getCompileProgramApiV1BusinessLanguageCompilePostMutationOptions(options), queryClient);
     }
     export type compileModelProgramApiV1BusinessModelsModelIdCompilePostResponse200 = {
-  data: Program
+  data: ProgramOutput
   status: 200
 }
 

@@ -5,11 +5,11 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ExecuteRequestMetadataJson } from './executeRequestMetadataJson';
-import type { Program } from './program';
+import type { ProgramInput } from './programInput';
 
 export interface ExecuteRequest {
   code?: string | null;
-  program?: Program | null;
+  program?: ProgramInput | null;
   reason?: string | null;
   metadata_json?: ExecuteRequestMetadataJson;
 }

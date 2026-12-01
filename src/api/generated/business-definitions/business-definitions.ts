@@ -40,7 +40,8 @@ import type {
   HTTPValidationError,
   ListEntitiesApiV1BusinessModelsModelIdEntitiesGetParams,
   ListRelationsApiV1BusinessEntitiesEntityIdRelationsGetParams,
-  Schema,
+  SchemaChangeResponse,
+  SchemaOutput,
   SchemaRegisterRequest,
   SchemaRegisterResponse,
   UpdateModelRequest
@@ -1082,7 +1083,7 @@ export function useGetModelRevisionApiV1BusinessModelsModelIdRevisionsRevisionId
 
 
 export type getSchemaApiV1BusinessModelsModelIdSchemaGetResponse200 = {
-  data: Schema
+  data: SchemaOutput
   status: 200
 }
 
@@ -1216,7 +1217,7 @@ export function useGetSchemaApiV1BusinessModelsModelIdSchemaGet<TData = Awaited<
 
 
 export type previewSchemaChangesApiV1BusinessModelsModelIdChangesPostResponse200 = {
-  data: unknown
+  data: SchemaChangeResponse[]
   status: 200
 }
 

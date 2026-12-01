@@ -1,6 +1,7 @@
 import { Typography } from 'antd'
 import { websiteUrl } from '../../lib/website-url'
-import { JsonValue, RecordId } from '../tasks/components/TaskPresentation'
+import { Link } from 'react-router'
+import { semanticText } from '../business/identity'
 import type { BusinessValueContext, ValueDisplay } from './display-contracts'
 
 const wholeNumber = new Intl.NumberFormat()
@@ -85,48 +86,38 @@ function LinkedValue({
           : 'Invalid source reference'}
       </Typography.Text>
     )
-  const prefix = isReference ? 'BusinessObject' : 'Source'
-  const name = display.label
-  const url =
-    !isReference && display.labelIsCurrent ? websiteUrl(name) : undefined
-  if (!name || name === `${prefix} #${target.id}`)
-    return <RecordId id={target.id} prefix={prefix} copy={!compact} />
-
-  return (
-    <div>
-      {url && !compact ? (
-        <a
-          href={url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="task-evidence-text"
-        >
-          {name}
-        </a>
-      ) : (
-        <span className={compact ? 'monitoring-value' : 'task-evidence-text'}>
-          {name}
-        </span>
-      )}
-      <div className="task-value-meta">
-        {isReference && <span>Reference →</span>}
-        <RecordId id={target.id} prefix={prefix} copy={!compact} />
-        {!compact && display.labelIsCurrent && (
-          <span>· {isReference ? 'Current name' : 'Current URL'}</span>
-        )}
-      </div>
-    </div>
+  const name =
+    semanticText(display.label) ||
+    (display.resolved === false ? 'Reference not configured' : 'Unnamed')
+  const url = !isReference ? websiteUrl(name) : undefined
+  if (display.resolved === false) return <span>{name}</span>
+  if (isReference)
+    return (
+      <>
+        <Link to={'/objects/' + (target.idText || target.id)}>{name}</Link>
+        {!compact &&
+          (display.labelBasis === 'current' || display.labelIsCurrent) && (
+            <small className="business-url">Current name</small>
+          )}
+      </>
+    )
+  return url && !compact ? (
+    <a href={url} target="_blank" rel="noopener noreferrer">
+      {name}
+    </a>
+  ) : (
+    <span>{name}</span>
   )
 }
 
-function TypedValue({
+export function BusinessValueDisplay({
   raw,
   display,
-  compact,
+  compact = false,
 }: {
   raw: unknown
   display?: ValueDisplay | null
-  compact: boolean
+  compact?: boolean
 }) {
   if (raw == null)
     return <Typography.Text type="secondary">Null</Typography.Text>
@@ -143,7 +134,11 @@ function TypedValue({
       >
         {display.items.map((item, index) => (
           <li key={index}>
-            <TypedValue raw={item.rawValue} display={item} compact={compact} />
+            <BusinessValueDisplay
+              raw={item.rawValue}
+              display={item}
+              compact={compact}
+            />
           </li>
         ))}
       </ol>
@@ -153,13 +148,45 @@ function TypedValue({
 
   const value =
     formattedValue(raw, display) ?? (typeof raw === 'string' ? raw : undefined)
-  if (value != null || compact)
-    return (
-      <span className={compact ? 'monitoring-value' : 'task-evidence-text'}>
-        {value === '' ? <i>Empty text</i> : (value ?? JSON.stringify(raw))}
-      </span>
+  if (Array.isArray(raw))
+    return raw.length ? (
+      <ol className="task-evidence-values">
+        {raw.map((item, i) => (
+          <li key={i}>
+            <BusinessValueDisplay raw={item} compact={compact} />
+          </li>
+        ))}
+      </ol>
+    ) : (
+      <i>Empty list</i>
     )
-  return <JsonValue value={raw} />
+  if (typeof raw === 'object')
+    return (
+      <dl className="business-facts">
+        {Object.entries(raw).map(([key, item]) => (
+          <div key={key}>
+            <dt>{key}</dt>
+            <dd>
+              <BusinessValueDisplay raw={item} compact={compact} />
+            </dd>
+          </div>
+        ))}
+      </dl>
+    )
+  const text =
+    value ?? (typeof raw === 'boolean' ? (raw ? 'Yes' : 'No') : String(raw))
+  if (text.length > 220)
+    return (
+      <details className="business-long">
+        <summary>{text.slice(0, 170)}… · Show full value</summary>
+        <p>{text}</p>
+      </details>
+    )
+  return (
+    <span className={compact ? 'monitoring-value' : 'task-evidence-text'}>
+      {text || <i>Empty text</i>}
+    </span>
+  )
 }
 
 export function CanonicalValue({
@@ -178,7 +205,7 @@ export function CanonicalValue({
       <Typography.Text type="secondary">No canonical value</Typography.Text>
     )
   return (
-    <TypedValue
+    <BusinessValueDisplay
       raw={canonicalValue}
       display={canonicalDisplay}
       compact={compact}

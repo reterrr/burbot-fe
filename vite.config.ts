@@ -5,13 +5,13 @@ import react from '@vitejs/plugin-react'
 const loopbackHost = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i
 const loopbackAddresses = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1'])
 const taskReads =
-  /^\/backend\/tasks\/(?:inbox(?:\/count)?|[1-9]\d*|sources\/[1-9]\d*\/workflows|workflows\/[1-9]\d*(?:\/tasks)?)$/
+  /^\/backend\/tasks\/(?:completed|workflows|inbox(?:\/count)?|[1-9]\d*|sources\/[1-9]\d*\/workflows|workflows\/[1-9]\d*(?:\/tasks)?)$/
 const taskStatus = /^\/backend\/tasks\/[1-9]\d*\/status$/
 const uuid = '[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}'
 const openSnapshot = '/backend/monitoring/snapshots/open-commands'
 const snapshotCommandRead = new RegExp(`^${openSnapshot}/${uuid}$`)
 const reviewRead = new RegExp(
-  String.raw`^/backend/monitoring/(?:reviews/[1-9]\d*|objects(?:/[1-9]\d*/review)?|object-reviews/[1-9]\d*/history|attention/sources|sources/[1-9]\d*/(?:history|review(?:/${uuid}/${uuid})?|snapshot-agents))$`,
+  String.raw`^/backend/monitoring/(?:reviews/[1-9]\d*|objects(?:/[1-9]\d*/review)?|object-reviews/[1-9]\d*/history|checks|workflow-checks|attention/sources|sources/[1-9]\d*/(?:history|review(?:/${uuid}/${uuid})?|snapshot-agents))$`,
 )
 
 function localStudioApi(reviewEnabled: boolean): Plugin {

@@ -1,3 +1,17 @@
+import { FieldInput } from '../features/business/FieldInput'
+import { BusinessValueDisplay } from '../features/monitoring/CanonicalValue'
+import {
+  BusinessContextBreadcrumb,
+  TechnicalDiagnostics,
+} from '../features/business/Identity'
+import {
+  objectTitle,
+  semanticText,
+  definitionName,
+  fieldTitle,
+} from '../features/business/identity'
+import type { BusinessObjectRead as DisplayObject } from '../api/models'
+import type { ValueDisplay } from '../features/monitoring/display-contracts'
 import { useEffect, useState, type FormEvent } from 'react'
 import {
   Archive,
@@ -10,11 +24,7 @@ import {
   X,
 } from 'lucide-react'
 import { business } from '../api/business'
-import type {
-  BusinessModel,
-  BusinessObjectRead,
-  EntityDefinitionRead,
-} from '../api/models'
+import type { BusinessModel, EntityDefinitionRead } from '../api/models'
 import {
   assignValues,
   createValues,
@@ -23,6 +33,45 @@ import {
   parseNamedValues,
 } from '../lib/objects'
 
+function HistoryEntry({ row }: { row: unknown }) {
+  if (typeof row !== 'object' || row === null)
+    return <BusinessValueDisplay raw={row} />
+  const r = row as Record<string, unknown>
+  return (
+    <>
+      <strong>
+        {semanticText(String(r.label || r.key || r.reason || '')) ||
+          'Recorded change'}
+      </strong>
+      <dl className="business-facts">
+        {[
+          'description',
+          'status',
+          'valid_from',
+          'valid_to',
+          'transaction_from',
+          'transaction_to',
+        ]
+          .filter((k) => r[k] != null)
+          .map((k) => (
+            <div key={k}>
+              <dt>{k.replaceAll('_', ' ')}</dt>
+              <dd>{String(r[k])}</dd>
+            </div>
+          ))}
+      </dl>
+      {'value' in r && (
+        <BusinessValueDisplay
+          raw={r.value}
+          display={r.display as ValueDisplay | undefined}
+        />
+      )}
+      <TechnicalDiagnostics>
+        <pre className="json-preview">{JSON.stringify(row, null, 2)}</pre>
+      </TechnicalDiagnostics>
+    </>
+  )
+}
 const message = (failure: unknown) =>
   failure instanceof Error ? failure.message : 'The request failed.'
 const utc = (value: string) =>
@@ -97,13 +146,13 @@ function HistoryPanel({
             : null
         return (
           <div key={index}>
-            <pre className="json-preview">{JSON.stringify(row, null, 2)}</pre>
+            <HistoryEntry row={row} />
             {typeof relationId === 'string' && (
               <button
                 className="secondary-button"
                 onClick={() =>
                   onInspect({
-                    title: `Relation ${relationId}`,
+                    title: 'Business relation history',
                     load: (offset) =>
                       business.relationHistory(relationId, offset),
                     paginated: true,
@@ -147,7 +196,7 @@ function ObjectEditor({
   onSubmit,
 }: {
   entity: EntityDefinitionRead
-  object: BusinessObjectRead | null
+  object: DisplayObject | null
   readOnly: boolean
   busy: boolean
   onSubmit: (
@@ -158,36 +207,92 @@ function ObjectEditor({
   const [text, setText] = useState(() =>
     JSON.stringify(object ? objectValues(entity, object) : {}, null, 2),
   )
+  const [changes, setChanges] = useState<Record<string, unknown>>({})
+  const [advanced, setAdvanced] = useState(false)
+  const original = object ? objectValues(entity, object) : {}
+  const values = { ...original, ...changes }
   const [effectiveAt, setEffectiveAt] = useState('')
   const [error, setError] = useState<string | null>(null)
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     setError(null)
     try {
-      await onSubmit(parseNamedValues(text), utc(effectiveAt))
+      await onSubmit(
+        advanced ? parseNamedValues(text) : changes,
+        utc(effectiveAt),
+      )
     } catch (failure) {
       setError(message(failure))
     }
   }
   return (
     <form className="object-editor" onSubmit={(event) => void submit(event)}>
-      <h3>{object ? `Object #${object.id}` : 'New object'}</h3>
-      <label className="field-label">
-        Values by field name (JSON)
-        <textarea
-          aria-label="Object values"
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          rows={9}
-          spellCheck={false}
-          disabled={readOnly || busy}
-        />
-      </label>
-      <p className="panel-note">
-        Omit a field to keep its value or use its default on creation. Use null
-        to clear a nullable value. Decimal values may be strings; references and
-        Source values are integer IDs.
-      </p>
+      <h3>{object ? objectTitle(object.display) : 'New object'}</h3>
+      {object?.display && <BusinessContextBreadcrumb object={object.display} />}
+      {!advanced && (
+        <fieldset disabled={readOnly || busy}>
+          {editableFields(entity).map((field) => {
+            const slot = object?.fields.find(
+              (f) => f.business_entity_field_id === field.field_id,
+            )
+            return (
+              <div className="field-label" key={field.field_id}>
+                <strong>{fieldTitle(field)}</strong>
+                <FieldInput
+                  fieldId={field.field_id}
+                  definition={field.definition}
+                  label={fieldTitle(field)}
+                  value={values[field.key]}
+                  display={slot?.display}
+                  onChange={(value) =>
+                    setChanges((prev) => ({ ...prev, [field.key]: value }))
+                  }
+                />
+                {field.definition.nullable === true && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setChanges((prev) => ({ ...prev, [field.key]: null }))
+                    }
+                  >
+                    Clear value
+                  </button>
+                )}
+              </div>
+            )
+          })}
+        </fieldset>
+      )}
+      <details
+        className="business-diagnostics"
+        open={advanced}
+        onToggle={(e) => {
+          const open = e.currentTarget.open
+          if (open && !advanced) setText(JSON.stringify(values, null, 2))
+          if (!open && advanced) {
+            try {
+              setChanges(parseNamedValues(text))
+            } catch {
+              setError(
+                'Invalid technical input. The field editor contains the last valid values.',
+              )
+            }
+          }
+          setAdvanced(open)
+        }}
+      >
+        <summary>Technical editor</summary>
+        <label>
+          Values by field name (JSON)
+          <textarea
+            aria-label="Object values"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            rows={9}
+            disabled={readOnly || busy}
+          />
+        </label>
+      </details>
       {object && (
         <label className="field-label">
           Effective from (UTC, optional)
@@ -214,10 +319,11 @@ function ObjectEditor({
 }
 
 function EntityWorkspace({ entity }: { entity: EntityDefinitionRead }) {
-  const [objects, setObjects] = useState<BusinessObjectRead[] | null>(null)
-  const [selected, setSelected] = useState<BusinessObjectRead | null>(null)
+  const [objects, setObjects] = useState<DisplayObject[] | null>(null)
+  const [selected, setSelected] = useState<DisplayObject | null>(null)
   const [editing, setEditing] = useState(false)
   const [offset, setOffset] = useState(0)
+  const [search, setSearch] = useState('')
   const [includeArchived, setIncludeArchived] = useState(false)
   const [at, setAt] = useState('')
   const [knownAt, setKnownAt] = useState('')
@@ -244,6 +350,7 @@ function EntityWorkspace({ entity }: { entity: EntityDefinitionRead }) {
         utc(at),
         utc(knownAt),
         controller.signal,
+        search,
       )
       .then((value) => {
         if (!controller.signal.aborted) setObjects(value)
@@ -252,7 +359,7 @@ function EntityWorkspace({ entity }: { entity: EntityDefinitionRead }) {
         if (!controller.signal.aborted) setError(message(failure))
       })
     return () => controller.abort()
-  }, [entity.entity_id, offset, includeArchived, at, knownAt, refresh])
+  }, [entity.entity_id, offset, includeArchived, at, knownAt, refresh, search])
 
   const perform = async (action: () => Promise<unknown>) => {
     setBusy(true)
@@ -266,7 +373,7 @@ function EntityWorkspace({ entity }: { entity: EntityDefinitionRead }) {
       setBusy(false)
     }
   }
-  const open = (object: BusinessObjectRead) => {
+  const open = (object: DisplayObject) => {
     setSelected(object)
     setEditing(true)
     setError(null)
@@ -296,7 +403,7 @@ function EntityWorkspace({ entity }: { entity: EntityDefinitionRead }) {
     <div className="entity-workspace">
       <div className="data-heading">
         <Table2 size={18} />
-        <h2>{entity.label}</h2>
+        <h2>{definitionName(entity, 'entity')}</h2>
         <span className="draft-pill">{entity.status}</span>
         <span className="context-spacer" />
         <button
@@ -304,7 +411,7 @@ function EntityWorkspace({ entity }: { entity: EntityDefinitionRead }) {
           disabled={busy}
           onClick={() =>
             setInspection({
-              title: `${entity.key} definition history`,
+              title: definitionName(entity, 'entity') + ' · Definition history',
               load: (offset) =>
                 business.entityHistory(entity.entity_id, offset),
               paginated: true,
@@ -318,7 +425,7 @@ function EntityWorkspace({ entity }: { entity: EntityDefinitionRead }) {
           disabled={busy}
           onClick={() =>
             setInspection({
-              title: `${entity.key} relations`,
+              title: definitionName(entity, 'entity') + ' · Relations',
               load: () => business.relations(entity.entity_id),
             })
           }
@@ -346,6 +453,18 @@ function EntityWorkspace({ entity }: { entity: EntityDefinitionRead }) {
         </button>
       </div>
       <div className="data-filters">
+        <label>
+          Search objects
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value)
+              setOffset(0)
+            }}
+            placeholder="Name, code or field"
+          />
+        </label>
         <label>
           <input
             type="checkbox"
@@ -416,25 +535,25 @@ function EntityWorkspace({ entity }: { entity: EntityDefinitionRead }) {
           <thead>
             <tr>
               <th>Object</th>
-              {entity.fields.map((field) => (
-                <th key={field.field_id}>
-                  <button
-                    onClick={() =>
-                      setInspection({
-                        title: `${entity.key}.${field.key} definition history`,
-                        load: (offset) =>
-                          business.fieldHistory(field.field_id, offset),
-                        paginated: true,
-                      })
-                    }
-                  >
-                    {field.key}
-                    <small>
-                      {String(field.definition.type)} · {field.persistent_key}
-                    </small>
-                  </button>
-                </th>
-              ))}
+              {entity.fields
+                .filter((f) => f.key !== 'id' && f.definition.system !== true)
+                .map((field) => (
+                  <th key={field.field_id}>
+                    <button
+                      onClick={() =>
+                        setInspection({
+                          title: fieldTitle(field) + ' · Definition history',
+                          load: (offset) =>
+                            business.fieldHistory(field.field_id, offset),
+                          paginated: true,
+                        })
+                      }
+                    >
+                      {fieldTitle(field)}
+                      <small>{String(field.definition.type)}</small>
+                    </button>
+                  </th>
+                ))}
             </tr>
           </thead>
           <tbody>
@@ -445,39 +564,53 @@ function EntityWorkspace({ entity }: { entity: EntityDefinitionRead }) {
               >
                 <td>
                   <button onClick={() => open(object)} disabled={busy}>
-                    #{object.id}
+                    {objectTitle(object.display)}
                     {object.archived_at && <Archive size={12} />}
                   </button>
                 </td>
-                {entity.fields.map((field) => {
-                  const slot = object.fields.find(
-                    (item) => item.business_entity_field_id === field.field_id,
-                  )
-                  return (
-                    <td key={field.field_id}>
-                      <button
-                        disabled={!slot || busy}
-                        title="View value history"
-                        onClick={() =>
-                          slot &&
-                          setInspection({
-                            title: `Object #${object.id} · ${field.key} value history`,
-                            load: (offset) =>
-                              business.valueHistory(
-                                slot.object_field_id,
-                                offset,
-                              ),
-                            paginated: true,
-                          })
-                        }
-                      >
-                        {slot?.value_id != null
-                          ? JSON.stringify(slot.value)
-                          : '—'}
-                      </button>
-                    </td>
-                  )
-                })}
+                {entity.fields
+                  .filter((f) => f.key !== 'id' && f.definition.system !== true)
+                  .map((field) => {
+                    const slot = object.fields.find(
+                      (item) =>
+                        item.business_entity_field_id === field.field_id,
+                    )
+                    return (
+                      <td key={field.field_id}>
+                        {slot?.value_id != null ? (
+                          <BusinessValueDisplay
+                            raw={slot.value}
+                            display={slot.display}
+                            compact
+                          />
+                        ) : (
+                          '—'
+                        )}
+                        <button
+                          disabled={!slot || busy}
+                          title="View value history"
+                          onClick={() =>
+                            slot &&
+                            setInspection({
+                              title:
+                                objectTitle(object.display) +
+                                ' · ' +
+                                fieldTitle(field) +
+                                ' value history',
+                              load: (offset) =>
+                                business.valueHistory(
+                                  slot.object_field_id,
+                                  offset,
+                                ),
+                              paginated: true,
+                            })
+                          }
+                        >
+                          View history
+                        </button>
+                      </td>
+                    )
+                  })}
               </tr>
             ))}
           </tbody>
@@ -578,7 +711,7 @@ function EntityWorkspace({ entity }: { entity: EntityDefinitionRead }) {
         )}
       </div>
       <details className="program-help">
-        <summary>Active editable fields</summary>
+        <summary>Technical diagnostics · Field definitions</summary>
         {editableFields(entity).map((field) => (
           <div key={field.field_id}>
             <strong>{field.key}</strong>
@@ -669,7 +802,7 @@ export function DataView({
           <option value="">Select a model</option>
           {models.map((model) => (
             <option key={model.id} value={model.id!}>
-              {model.name}
+              {definitionName(model, 'model')}
             </option>
           ))}
         </select>
@@ -691,10 +824,8 @@ export function DataView({
           >
             <Table2 size={14} />
             <span>
-              <strong>{item.label}</strong>
-              <small>
-                {item.status} · #{item.entity_id}
-              </small>
+              <strong>{definitionName(item, 'entity')}</strong>
+              <small>{item.status}</small>
             </span>
           </button>
         ))}

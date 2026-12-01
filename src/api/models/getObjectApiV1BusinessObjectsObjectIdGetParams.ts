@@ -8,4 +8,5 @@
 export type GetObjectApiV1BusinessObjectsObjectIdGetParams = {
 at?: string | null;
 known_at?: string | null;
+display?: boolean;
 };

@@ -54,6 +54,19 @@ test('create uses definition IDs and update uses object slot IDs and expected cu
   assert.deepEqual(objectValues(entity, object), { title: 'original' })
 })
 
+test('collection updates use the revision of the displayed items', () => {
+  const record = {
+    fields: [
+      { ...object.fields[0], value: ['Original'], collection_revision: 0 },
+    ],
+  }
+  assert.deepEqual(
+    assignValues(entity, record, { title: ['Changed'] })
+      .expected_collection_revisions,
+    { 100: 0 },
+  )
+})
+
 test('unknown/system/retired fields and unsynchronized slots cannot be written', () => {
   for (const key of ['missing', 'id', 'retired', '__proto__'])
     assert.throws(() => createValues(entity, { [key]: 1 }), /read-only/)

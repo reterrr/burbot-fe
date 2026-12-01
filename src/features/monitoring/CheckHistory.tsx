@@ -8,7 +8,7 @@ import {
 } from '../tasks/components/TaskPresentation'
 import { monitoringApi, monitoringQueryKey } from './api'
 import { SnapshotLink } from './SnapshotLink'
-import { CheckTag } from './StatusTags'
+import { CheckSummary } from '../business/CheckSummary'
 
 const pageSize = 20
 
@@ -71,16 +71,7 @@ export default function CheckHistory({
             >
               <List.Item.Meta
                 title={<Timestamp value={check.checkedAt} />}
-                description={
-                  <Space wrap>
-                    <CheckTag check={check} />
-                    <span>
-                      {check.snapshotId
-                        ? `Snapshot #${check.snapshotId}`
-                        : 'No snapshot'}
-                    </span>
-                  </Space>
-                }
+                description={<CheckSummary check={check} />}
               />
             </List.Item>
           )}

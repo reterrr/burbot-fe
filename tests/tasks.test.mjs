@@ -14,7 +14,7 @@ test('Refine maps Inbox envelopes, filters, paging, and cancellation', async (t)
     const url = new URL(path, 'http://localhost')
     assert.equal(url.pathname, '/backend/tasks/inbox')
     assert.deepEqual(Object.fromEntries(url.searchParams), {
-      offset: '40',
+      display:"true", offset: '40',
       limit: '20',
       status: 'in_progress',
       source_id: '7',

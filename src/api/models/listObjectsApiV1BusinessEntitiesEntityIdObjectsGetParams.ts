@@ -18,4 +18,6 @@ limit?: number;
 include_archived?: boolean;
 at?: string | null;
 known_at?: string | null;
+display?: boolean;
+search?: string | null;
 };

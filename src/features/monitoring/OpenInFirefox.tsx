@@ -1,3 +1,4 @@
+import { semanticText } from '../business/identity'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Button, Modal, Select, Space, Typography } from 'antd'
 import { useState } from 'react'
@@ -56,7 +57,7 @@ export default function OpenInFirefox({
   const statusFailed = waiting && status.isError
   const connecting = identify.isPending || open.isPending
   const busy = connecting || (waiting && (!statusFailed || status.isFetching))
-  const actionLabel = statusFailed ? 'Retry status' : `Open snapshot #${snapshotId}`
+  const actionLabel = statusFailed ? 'Retry status' : 'Open snapshot in Firefox'
 
   function send(agentId: string) {
     setChoosing(false)
@@ -132,6 +133,7 @@ export default function OpenInFirefox({
         <Button
           size={small ? 'small' : undefined}
           aria-label={actionLabel}
+          data-snapshot-id={snapshotId}
           disabled={busy}
           loading={busy}
           onClick={start}
@@ -145,7 +147,7 @@ export default function OpenInFirefox({
         )}
       </Space>
       <Modal
-        title={`Choose a Firefox Snapshot Viewer for snapshot #${snapshotId}`}
+        title="Choose a Firefox Snapshot Viewer"
         open={choosing}
         onCancel={() => setChoosing(false)}
         okText="Send command"
@@ -161,7 +163,7 @@ export default function OpenInFirefox({
           onChange={setSelected}
           options={identify.data?.map((agent) => ({
             value: agent.agentId,
-            label: agent.name,
+            label: semanticText(agent.name) || 'Unnamed Firefox viewer',
           }))}
         />
       </Modal>

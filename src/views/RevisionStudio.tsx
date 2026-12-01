@@ -1,4 +1,6 @@
 import Editor, { type BeforeMount, type OnMount } from '@monaco-editor/react'
+import { Link } from 'react-router'
+import { semanticText, definitionName } from '../features/business/identity'
 import {
   AlertTriangle,
   Braces,
@@ -22,7 +24,7 @@ import type {
   BusinessModel,
   BusinessModelRevisionListResponse,
   ExecutionResult,
-  Program,
+  ProgramOutput as Program,
   SchemaChangeResponse,
   SchemaRegisterResponse,
 } from '../api/models'
@@ -388,7 +390,11 @@ export function RevisionStudio({
       <div className="revision-commandbar">
         <div className="breadcrumbs revision-breadcrumbs">
           <GitBranch size={14} />
-          <span>{selectedModel?.name ?? 'Unbound draft'}</span>
+          <span>
+            {selectedModel
+              ? definitionName(selectedModel, 'model')
+              : 'Unbound draft'}
+          </span>
           <ChevronRight size={13} />
           <strong>Program studio</strong>
         </div>
@@ -408,7 +414,7 @@ export function RevisionStudio({
             <option value="">Unbound draft</option>
             {models.map((model) => (
               <option key={model.id} value={model.id!}>
-                {model.name}
+                {definitionName(model, 'model')}
               </option>
             ))}
           </select>
@@ -654,9 +660,7 @@ export function RevisionStudio({
                     <CheckCircle2 size={16} />
                     <p>
                       {registration.message}
-                      {registration.revision_id
-                        ? ` · Revision #${registration.revision_id}`
-                        : ''}
+                      {registration.revision_id ? ' · Revision saved' : ''}
                     </p>
                   </div>
                 )}
@@ -670,7 +674,7 @@ export function RevisionStudio({
                       <strong>Program executed</strong>
                       <p>
                         {execution.schema_changed
-                          ? `Revision #${execution.revision_id}`
+                          ? 'New schema revision'
                           : 'Schema unchanged'}{' '}
                         · Code v{execution.code_version ?? '—'}
                       </p>
@@ -681,7 +685,7 @@ export function RevisionStudio({
                       {Object.entries(execution.objects ?? {}).map(
                         ([name, id]) => (
                           <p key={name}>
-                            {name} → object #{id}
+                            <Link to={'/objects/' + id}>{name}</Link>
                           </p>
                         ),
                       )}
@@ -724,7 +728,9 @@ export function RevisionStudio({
                       Execution order: {plan.seed_order?.join(' → ') || 'none'}
                     </p>
                     <details>
-                      <summary>Compiled program</summary>
+                      <summary>
+                        Technical diagnostics · Compiled program
+                      </summary>
                       <pre className="json-preview">
                         {JSON.stringify(plan, null, 2)}
                       </pre>
@@ -826,8 +832,10 @@ export function RevisionStudio({
                 {historyError && <p role="alert">{historyError}</p>}
                 {history?.items.map((revision) => (
                   <div className="revision-history-item" key={revision.id}>
-                    <strong>Revision #{revision.id}</strong>
-                    <p>{revision.reason || 'No reason provided'}</p>
+                    <strong>
+                      {semanticText(revision.reason) || 'Schema revision'}
+                    </strong>
+
                     <small>
                       {new Date(revision.created_at).toLocaleString()}
                     </small>

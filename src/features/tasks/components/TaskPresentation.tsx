@@ -6,9 +6,16 @@ import { businessFieldTitle, sourceTitle } from '../../monitoring/presentation'
 import type {
   MonitoringReview,
   TaskReference,
+  TaskDisplay,
   TaskStatus,
   WorkflowStatus,
 } from '../api/contracts'
+import {
+  sourceName,
+  objectTitle,
+  fieldTitle,
+  semanticText,
+} from '../../business/identity'
 import { label } from '../presentation'
 
 const dateFormat = new Intl.DateTimeFormat(undefined, {
@@ -108,28 +115,6 @@ export function JsonValue({ value }: { value: unknown }) {
   )
 }
 
-export function RecordId({
-  id,
-  prefix,
-  copy = true,
-}: {
-  id: number
-  prefix?: string
-  copy?: boolean
-}) {
-  return (
-    <Typography.Text
-      type="secondary"
-      className="task-record-id"
-      copyable={
-        copy && { text: String(id), tooltips: ['Copy ID', 'ID copied'] }
-      }
-    >
-      {prefix && `${prefix} `}#{id}
-    </Typography.Text>
-  )
-}
-
 const referenceLabels: Record<TaskReference['reference_type'], string> = {
   source: 'Source',
   source_snapshot: 'Source snapshot',
@@ -174,7 +159,7 @@ function referenceLabel(
     }
     case 'business_field':
       if (review.businessField?.id === id)
-        return review.businessField.name || review.businessField.persistentKey
+        return fieldTitle(review.businessField)
       break
     case 'business_object_field':
       if (review.businessObjectFieldId === id && review.businessField) {
@@ -184,7 +169,8 @@ function referenceLabel(
       }
       break
     case 'business_object':
-      if (review.businessObject?.id === id) return review.businessObject.name
+      if (review.businessObject?.id === id)
+        return semanticText(review.businessObject.name, id)
       break
   }
 }
@@ -192,7 +178,9 @@ function referenceLabel(
 export function TaskReferences({
   references,
   review,
+  display,
 }: {
+  display?: TaskDisplay | null
   references: TaskReference[]
   review?: MonitoringReview
 }) {
@@ -206,7 +194,36 @@ export function TaskReferences({
       ) : (
         <ul className="task-references">
           {references.map((reference) => {
-            const detail = review && referenceLabel(reference, review)
+            const recorded = review?.referenceDisplays?.[reference.id]
+            const businessRef = display?.referenceDisplays?.[reference.id]
+            const obj = display?.objects?.find(
+              (o) =>
+                reference.reference_type === 'business_object' &&
+                o.id === reference.reference_id,
+            )
+            const field = display?.fields?.find(
+              (f) =>
+                reference.reference_type === 'business_field' &&
+                f.id === reference.reference_id,
+            )
+            const detail =
+              (review && referenceLabel(reference, review)) ||
+              (reference.reference_type === 'observation'
+                ? recorded?.label
+                : semanticText(recorded?.label, reference.reference_id)) ||
+              (recorded?.capturedAt && (
+                <Timestamp value={recorded.capturedAt} />
+              )) ||
+              (recorded?.status && label(recorded.status)) ||
+              semanticText(businessRef?.label, reference.reference_id) ||
+              (businessRef?.capturedAt && (
+                <Timestamp value={businessRef.capturedAt} />
+              )) ||
+              (obj && objectTitle(obj)) ||
+              (field && fieldTitle(field)) ||
+              (reference.reference_type === 'source' &&
+                display?.source?.id === reference.reference_id &&
+                sourceName(display.source))
             const id = reference.reference_id
             const source = reference.reference_type === 'source'
             return (
@@ -221,12 +238,11 @@ export function TaskReferences({
                       to={`/tasks/history?source=${id}`}
                       title="Open source workflow history"
                     >
-                      {detail || `#${id}`}
+                      {detail || 'Source workflow history'}
                     </Link>
                   ) : (
-                    detail && <span>{detail}</span>
+                    <span>{detail || 'Name not configured'}</span>
                   )}
-                  {(!source || detail) && <RecordId id={id} />}
                 </div>
               </li>
             )

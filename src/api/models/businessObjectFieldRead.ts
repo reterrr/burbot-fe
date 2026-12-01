@@ -4,11 +4,17 @@
  * Burbot Business Driver
  * OpenAPI spec version: 0.1.0
  */
+import type { BusinessValueDisplay } from './businessValueDisplay';
 
 export interface BusinessObjectFieldRead {
   object_field_id: number;
+  display?: BusinessValueDisplay | null;
+  fieldLabel?: string | null;
   business_entity_field_id: number;
   value_id?: number | null;
+  validated_against_field_version_id?: number | null;
+  collection_id?: number | null;
+  collection_revision?: number | null;
   value?: unknown | null;
   valid_from?: string | null;
 }

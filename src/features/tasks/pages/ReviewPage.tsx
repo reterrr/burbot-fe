@@ -1,22 +1,22 @@
-import { Alert, Card, Descriptions, Tag } from 'antd'
+import { Alert, Card, Tag } from 'antd'
 import { useLocation, useParams } from 'react-router'
 import { localReviewEnabled } from '../../../app/studio'
-import {
-  businessFieldTitle,
-  businessFieldType,
-  sourceTitle,
-} from '../../monitoring/presentation'
 import type {
   EvidenceStatus,
   MonitoringReview,
   TaskDetail,
 } from '../api/contracts'
 import { positiveId } from '../api/task-client'
+import {
+  BusinessFieldLabel,
+  TechnicalDiagnostics,
+} from '../../business/Identity'
+import { businessFieldType } from '../../monitoring/presentation'
+import { TaskReason } from '../components/TaskReason'
 import { EvidenceValues } from '../components/EvidenceValues'
 import { ReviewInspection } from '../components/ReviewInspection'
 import { TaskActions } from '../components/TaskActions'
 import {
-  RecordId,
   RequestFailure,
   StatusTag,
   TaskHeader,
@@ -24,7 +24,7 @@ import {
   TaskReferences,
 } from '../components/TaskPresentation'
 import { useMonitoringReview, useTask } from '../hooks/task-queries'
-import { label, titleOf } from '../presentation'
+import { titleOf } from '../presentation'
 
 const evidenceLabels: Record<EvidenceStatus, { title: string; color: string }> =
   {
@@ -44,123 +44,25 @@ function EvidenceComparison({
   review: MonitoringReview
   task: TaskDetail
 }) {
-  const status = review.evidenceStatus
-    ? evidenceLabels[review.evidenceStatus]
-    : undefined
-  const source = review.source
-  const sourceId =
-    source?.id ??
-    task.references.find((reference) => reference.reference_type === 'source')
-      ?.reference_id
-  const field = review.businessField
-  const fieldId =
-    field?.id ??
-    task.references.find(
-      (reference) => reference.reference_type === 'business_field',
-    )?.reference_id
-  const fieldName = field && businessFieldTitle(field)
-  const fieldType = field && businessFieldType(field)
-  const slot =
-    review.businessObjectFieldId ??
-    task.references.find(
-      (reference) => reference.reference_type === 'business_object_field',
-    )?.reference_id
-
+  const status = review.evidenceStatus && evidenceLabels[review.evidenceStatus]
   return (
-    <div
-      className="task-stack task-evidence-comparison"
-      data-testid="evidence-comparison"
-    >
+    <div className="task-stack" data-testid="evidence-comparison">
       <Card
-        title="Evidence context"
+        title="Evidence comparison"
         size="small"
         extra={status && <Tag color={status.color}>{status.title}</Tag>}
       >
-        <Descriptions
-          size="small"
-          column={{ xs: 1, sm: 2 }}
-          items={[
-            ...(sourceId
-              ? [
-                  {
-                    key: 'source',
-                    label: 'Source',
-                    children: (
-                      <div className="task-context-value">
-                        {source?.url && (
-                          <span title={source.url}>{sourceTitle(source)}</span>
-                        )}
-                        <RecordId id={sourceId} prefix="Source" />
-                      </div>
-                    ),
-                  },
-                ]
-              : []),
-            ...(fieldId
-              ? [
-                  {
-                    key: 'field',
-                    label: 'Business field',
-                    children: (
-                      <div className="task-context-value">
-                        {fieldName && <span>{fieldName}</span>}
-                        <div className="task-value-meta">
-                          {field?.persistentKey && (
-                            <span>{field.persistentKey} ·</span>
-                          )}
-                          <RecordId id={fieldId} prefix="Field" />
-                        </div>
-                        {fieldType && (
-                          <div className="task-value-meta">{fieldType}</div>
-                        )}
-                      </div>
-                    ),
-                  },
-                ]
-              : []),
-            ...(slot
-              ? [
-                  {
-                    key: 'slot',
-                    label: 'Business object field',
-                    children: (
-                      <div className="task-context-value">
-                        {fieldName && <span>{fieldName}</span>}
-                        {review.businessObject?.name && (
-                          <div className="task-value-meta">
-                            {review.businessObject.name}
-                          </div>
-                        )}
-                        <RecordId id={slot} prefix="Slot" />
-                      </div>
-                    ),
-                  },
-                ]
-              : []),
-            {
-              key: 'comparison',
-              label: 'Compared against',
-              children: review.comparison ? label(review.comparison) : '—',
-            },
-            {
-              key: 'evaluation',
-              label: 'Evaluation',
-              children: review.evaluationId ? `#${review.evaluationId}` : '—',
-            },
-            {
-              key: 'baseline',
-              label: 'Baseline observation',
-              children: review.baselineObservationId
-                ? `#${review.baselineObservationId}`
-                : '—',
-            },
-            {
-              key: 'required',
-              label: 'Review',
-              children: review.requiresReview ? 'Required' : 'Resolved',
-            },
-          ]}
-        />
+        {review.businessField && (
+          <p>
+            <BusinessFieldLabel field={review.businessField} /> ·{' '}
+            <span>{businessFieldType(review.businessField)}</span>
+          </p>
+        )}
+        <TaskReason task={task} review={review} />
+        <TechnicalDiagnostics>
+          Task {task.id} · Slot {review.businessObjectFieldId} · Value record{' '}
+          {review.canonicalValueId} · Evaluation {review.evaluationId}
+        </TechnicalDiagnostics>
       </Card>
       <EvidenceValues review={review} />
       <ReviewInspection review={review} />
@@ -195,7 +97,7 @@ export default function ReviewPage() {
     <div className="task-page">
       <TaskHeader
         title="Evidence review"
-        back={{ to: `/tasks/${task.id}`, label: `Task #${task.id}`, state }}
+        back={{ to: `/tasks/${task.id}`, label: titleOf(task), state }}
         subtitle={
           <>
             <span>{titleOf(task)}</span>
@@ -243,7 +145,11 @@ export default function ReviewPage() {
               review && <EvidenceComparison review={review} task={task} />
             ))}
         </div>
-        <TaskReferences references={task.references} review={review} />
+        <TaskReferences
+          references={task.references}
+          review={review}
+          display={task.display}
+        />
       </div>
     </div>
   )

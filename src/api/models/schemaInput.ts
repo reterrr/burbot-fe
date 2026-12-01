@@ -4,10 +4,10 @@
  * Burbot Business Driver
  * OpenAPI spec version: 0.1.0
  */
-import type { Entity } from './entity';
+import type { EntityInput } from './entityInput';
 import type { EnumDefinition } from './enumDefinition';
 
-export interface Schema {
-  entities?: Entity[];
+export interface SchemaInput {
+  entities?: EntityInput[];
   enums?: EnumDefinition[];
 }

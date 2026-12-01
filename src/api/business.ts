@@ -7,10 +7,11 @@ import type {
   BusinessModelListResponse,
   BusinessModelRevisionListResponse,
   BusinessModelRevisionResponse,
-  Schema,
+  SchemaOutput as Schema,
   SchemaChangeResponse,
   SchemaRegisterResponse,
-  Program,
+  ProgramOutput as Program,
+  BusinessFieldOptions,
   ExecutionResult,
   EntityDefinitionRead,
   BusinessObjectRead,
@@ -19,8 +20,12 @@ import type {
   UpdateModelRequest,
   AssignFieldValuesRequest,
 } from './models'
+import type { Identity } from '../features/business/identity'
+import { apiClient } from './client'
 import { formatApiError } from '../lib/api-error'
 
+const displayRead = <T>(path: string, signal?: AbortSignal) =>
+  result<T>(apiClient('/api/v1/business/' + path, { signal }))
 export class BusinessApiError extends Error {
   readonly status: number
   readonly data: unknown
@@ -172,6 +177,7 @@ export const business = {
     at?: string,
     known_at?: string,
     signal?: AbortSignal,
+    search?: string,
   ) =>
     result<BusinessObjectRead[]>(
       data.listObjectsApiV1BusinessEntitiesEntityIdObjectsGet(
@@ -180,15 +186,33 @@ export const business = {
           offset,
           limit: 20,
           include_archived,
-          at: at || undefined,
-          known_at: known_at || undefined,
+          at,
+          known_at,
+          display: true,
+          search: search || undefined,
         },
         { signal },
       ),
     ),
-  object: (id: number) =>
-    result<BusinessObjectRead>(
-      data.getObjectApiV1BusinessObjectsObjectIdGet(id),
+  object: (id: string, signal?: AbortSignal) =>
+    displayRead<BusinessObjectRead>('objects/' + id + '?display=true', signal),
+  relationships: (id: string, offset: number, signal?: AbortSignal) =>
+    displayRead<Identity>(
+      'objects/' + id + '/relationships?limit=12&offset=' + offset,
+      signal,
+    ),
+  options: (
+    field: number,
+    search: string,
+    offset: number,
+    signal?: AbortSignal,
+  ) =>
+    result<BusinessFieldOptions>(
+      data.businessFieldOptionsApiV1BusinessFieldsFieldIdOptionsGet(
+        field,
+        { search, offset },
+        { signal },
+      ),
     ),
   createObject: (id: number, values: Record<string, unknown>) =>
     result<CreateObjectResponse>(
@@ -219,7 +243,7 @@ export const business = {
     result<BusinessObjectFieldValueRead[]>(
       data.getObjectFieldHistoryApiV1BusinessObjectFieldsObjectFieldIdHistoryGet(
         id,
-        { offset, limit: 100 },
+        { display: true, offset, limit: 100 },
       ),
     ),
 }

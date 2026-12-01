@@ -59,6 +59,8 @@ class Sample(Entity):
     options: JSON(default={"a": [True, None, 0]})
     source: Source()
     parent: Reference("Sample")
+    partners: List(Reference("Sample"), label="Partners", description="Participants", unique_items=True)
+    titles: List(String(max_length=80), min_items=1, max_items=8)
     status: Status(default=Status.OPEN)
     empty: String(default=None)
 `

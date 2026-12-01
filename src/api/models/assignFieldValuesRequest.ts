@@ -4,6 +4,7 @@
  * Burbot Business Driver
  * OpenAPI spec version: 0.1.0
  */
+import type { AssignFieldValuesRequestExpectedCollectionRevisions } from './assignFieldValuesRequestExpectedCollectionRevisions';
 import type { AssignFieldValuesRequestExpectedValueIds } from './assignFieldValuesRequestExpectedValueIds';
 import type { AssignFieldValuesRequestFieldValues } from './assignFieldValuesRequestFieldValues';
 
@@ -11,4 +12,5 @@ export interface AssignFieldValuesRequest {
   field_values: AssignFieldValuesRequestFieldValues;
   effective_at?: string | null;
   expected_value_ids?: AssignFieldValuesRequestExpectedValueIds;
+  expected_collection_revisions?: AssignFieldValuesRequestExpectedCollectionRevisions;
 }

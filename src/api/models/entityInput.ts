@@ -4,10 +4,10 @@
  * Burbot Business Driver
  * OpenAPI spec version: 0.1.0
  */
-import type { Field } from './field';
+import type { FieldInput } from './fieldInput';
 import type { SourceLocation } from './sourceLocation';
 
-export interface Entity {
+export interface EntityInput {
   name: string;
   location: SourceLocation;
   /**
@@ -15,5 +15,5 @@ export interface Entity {
      * @maxLength 54
      */
   tablename: string;
-  fields?: Field[];
+  fields?: FieldInput[];
 }

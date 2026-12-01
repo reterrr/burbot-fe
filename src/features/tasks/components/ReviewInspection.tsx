@@ -1,3 +1,4 @@
+import { TechnicalDiagnostics } from '../../business/Identity'
 import {
   Button,
   Card,
@@ -74,21 +75,6 @@ function SelectorSummary({
             column={{ xs: 1, md: 2 }}
             items={[
               {
-                key: 'uuid',
-                label: 'Selector UUID',
-                span: 'filled',
-                children: (
-                  <Typography.Text
-                    code
-                    copyable={{
-                      tooltips: ['Copy selector UUID', 'Selector UUID copied'],
-                    }}
-                  >
-                    {selector.identity.uuid}
-                  </Typography.Text>
-                ),
-              },
-              {
                 key: 'version',
                 label: 'Capture version',
                 children: `Version ${version.versionNo}`,
@@ -120,6 +106,16 @@ function SelectorSummary({
               },
             ]}
           />
+          <TechnicalDiagnostics>
+            <Typography.Text
+              copyable={{
+                text: selector.identity.uuid,
+                tooltips: ['Copy selector UUID', 'Selector UUID copied'],
+              }}
+            >
+              {selector.identity.uuid}
+            </Typography.Text>
+          </TechnicalDiagnostics>
           {firstLocator && (
             <div className="task-locator-preview">
               <Typography.Text type="secondary">First locator</Typography.Text>
@@ -171,16 +167,6 @@ function ExecutionDiagnostics({
                 children: <Timestamp value={evaluation.evaluatedAt} />,
               },
               {
-                key: 'run',
-                label: 'Extraction run',
-                children: `#${evaluation.extractionRunId}`,
-              },
-              {
-                key: 'snapshot',
-                label: 'Snapshot',
-                children: `#${evaluation.sourceSnapshotId}`,
-              },
-              {
                 key: 'page',
                 label: 'Captured page',
                 span: 'filled',
@@ -188,6 +174,10 @@ function ExecutionDiagnostics({
               },
             ]}
           />
+          <TechnicalDiagnostics>
+            Extraction run {evaluation.extractionRunId} · Snapshot{' '}
+            {evaluation.sourceSnapshotId}
+          </TechnicalDiagnostics>
           <ResultDetails result={evaluation.result} />
           {selector && (
             <SelectorRecipes
@@ -211,7 +201,13 @@ export function ReviewInspection({
 }: {
   review: Pick<
     MonitoringReview,
-    'selector' | 'evaluation' | 'source' | 'snapshot' | 'extractionRunId' | 'checkId' | 'archive'
+    | 'selector'
+    | 'evaluation'
+    | 'source'
+    | 'snapshot'
+    | 'extractionRunId'
+    | 'checkId'
+    | 'archive'
   >
   sourceCheckId?: string
 }) {
@@ -242,7 +238,7 @@ export function ReviewInspection({
                   Open source review
                 </Link>
                 <Link to={`/tasks/history?source=${source.id}`}>
-                  Source #{source.id} workflow history
+                  Source workflow history
                 </Link>
               </>
             )}
@@ -279,7 +275,7 @@ export function ReviewInspection({
           )}
           {review.extractionRunId != null && !review.evaluation && (
             <Typography.Text type="secondary">
-              Extraction run #{review.extractionRunId}
+              Extraction run recorded
             </Typography.Text>
           )}
         </div>
@@ -294,22 +290,14 @@ export function ReviewInspection({
           className="task-review-inspector"
         >
           <div className="task-stack">
+            <TechnicalDiagnostics>
+              Selector {selector.identity.uuid} · Version {version.uuid} ·
+              Record {selector.versionId}
+            </TechnicalDiagnostics>
             <Descriptions
               size="small"
               column={1}
               items={[
-                {
-                  key: 'uuid',
-                  label: 'Version UUID',
-                  children: (
-                    <Typography.Text code>{version.uuid}</Typography.Text>
-                  ),
-                },
-                {
-                  key: 'id',
-                  label: 'Version ID',
-                  children: `#${selector.versionId}`,
-                },
                 {
                   key: 'status',
                   label: 'Stored version status',

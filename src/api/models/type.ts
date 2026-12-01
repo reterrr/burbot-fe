@@ -23,4 +23,5 @@ export const Type = {
   reference: 'reference',
   enum: 'enum',
   source: 'source',
+  list: 'list',
 } as const;

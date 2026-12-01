@@ -3,7 +3,6 @@ import {
   Alert,
   Button,
   Card,
-  Descriptions,
   Empty,
   List,
   Space,
@@ -18,7 +17,6 @@ import { Link, useParams, useSearchParams } from 'react-router'
 import { positiveId } from '../tasks/api/task-client'
 import { websiteUrl } from '../../lib/website-url'
 import {
-  RecordId,
   RequestFailure,
   StatusTag,
   TaskHeader,
@@ -26,31 +24,30 @@ import {
   Timestamp,
 } from '../tasks/components/TaskPresentation'
 import { label } from '../tasks/presentation'
-import type { Check, SourceReview, TrackedField } from './api'
-import { monitoringApi, monitoringQueryKey } from './api'
-import { CanonicalValue } from './CanonicalValue'
+import {
+  BusinessFieldLabel,
+  BusinessObjectIdentity,
+  RelatedObjects,
+  SourceIdentity,
+} from '../business/Identity'
+import { CheckSummary } from '../business/CheckSummary'
+import { EvidenceComparison } from '../tasks/components/EvidenceValues'
+import { semanticText } from '../business/identity'
+import type { SourceReview, TrackedField } from './api'
+import { fieldStatuses, monitoringApi, monitoringQueryKey } from './api'
+import { CanonicalValue, BusinessValueDisplay } from './CanonicalValue'
 import CheckHistory from './CheckHistory'
-import { businessFieldTitle, sourceTitle } from './presentation'
+import { sourceTitle } from './presentation'
 import { SnapshotLink } from './SnapshotLink'
-import { CheckTag, FieldTag } from './StatusTags'
+import { FieldTag } from './StatusTags'
 
 const FieldInspector = lazy(() => import('./FieldInspector'))
 const back = { to: '/monitoring/attention', label: 'Attention' }
 
-function documentChange(
-  status: Check['changeStatus'],
-  portion: 'CONTENT' | 'STRUCTURE',
-) {
-  if (!status) return 'Unavailable'
-  if (status === 'INITIAL_FETCH') return 'Initial fetch'
-  return status.includes(portion) ? 'Changed' : 'Unchanged'
-}
-
 function ShortValue({ value, empty }: { value: unknown; empty: string }) {
   if (value == null)
     return <Typography.Text type="secondary">{empty}</Typography.Text>
-  const text = typeof value === 'string' ? value : JSON.stringify(value)
-  return <span className="monitoring-value">{text || 'Empty text'}</span>
+  return <BusinessValueDisplay raw={value} compact />
 }
 
 function TrackedFields({
@@ -71,21 +68,11 @@ function TrackedFields({
             className="monitoring-field-link"
             onClick={() => inspect(field.selectorUuid)}
           >
-            {businessFieldTitle(field.businessField)}
+            <BusinessFieldLabel field={field.businessField} />
           </Button>
-          {field.businessField.name && (
-            <div className="monitoring-context">
-              <RecordId
-                id={field.businessField.id}
-                prefix="Field"
-                copy={false}
-              />
-            </div>
-          )}
           {field.businessObject && (
-            <div className="monitoring-context">
-              {field.businessObject.name ??
-                `Business object #${field.businessObject.id}`}
+            <div>
+              <BusinessObjectIdentity object={field.businessObject} />
             </div>
           )}
         </div>
@@ -140,6 +127,19 @@ function TrackedFields({
           dataSource={review.fields}
           rowKey="selectorUuid"
           columns={columns}
+          expandable={{
+            expandedRowRender: (field) => (
+              <EvidenceComparison
+                review={{
+                  ...field,
+                  evidenceStatus: field.status
+                    ? fieldStatuses[field.status].evidence
+                    : null,
+                  evidenceChanged: field.status === 'FIELD_CHANGED',
+                }}
+              />
+            ),
+          }}
           size="small"
           tableLayout="fixed"
           scroll={{ x: 680 }}
@@ -198,7 +198,6 @@ export default function SourceReviewPage() {
   const url = websiteUrl(source.url)
   const field = review.fields.find((item) => item.selectorUuid === inspected)
   const historical = selectedCheck?.id !== latestCheck?.id
-  const change = selectedCheck?.changeStatus ?? null
   function selectCheck(value?: string) {
     setInspected(null)
     setHistoryOpen(false)
@@ -212,7 +211,7 @@ export default function SourceReviewPage() {
         back={back}
         subtitle={
           <>
-            <RecordId id={source.id} prefix="Source" />
+            <span>Source overview</span>
             <Tag>{label(source.state)}</Tag>
           </>
         }
@@ -252,39 +251,29 @@ export default function SourceReviewPage() {
         }
       />
       <div className="task-stack">
+        <Card title="Associated business objects" size="small">
+          <RelatedObjects objects={review.associatedObjects} />
+        </Card>
         <Card
-          title="Source check"
-          extra={<CheckTag check={selectedCheck} />}
+          title={
+            historical ? 'Selected monitoring check' : 'Latest monitoring check'
+          }
           size="small"
         >
-          <Descriptions
-            size="small"
-            column={{ xs: 1, sm: 2, lg: 3 }}
-            items={[
-              {
-                key: 'url',
-                label: 'Source URL',
-                span: 'filled',
-                children: (
-                  <span className="monitoring-url">{source.url ?? '—'}</span>
-                ),
-              },
-              {
-                key: 'latest',
-                label: 'Last checked',
-                children: <Timestamp value={latestCheck?.checkedAt} />,
-              },
-              {
-                key: 'content',
-                label: 'Content status',
-                children: documentChange(change, 'CONTENT'),
-              },
-              {
-                key: 'structure',
-                label: 'Structure status',
-                children: documentChange(change, 'STRUCTURE'),
-              },
-            ]}
+          <SourceIdentity source={source} />
+          <CheckSummary
+            check={selectedCheck}
+            actions={
+              latestCompletedCheck &&
+              latestCompletedCheck.id !== selectedCheck?.id && (
+                <Button
+                  type="link"
+                  onClick={() => selectCheck(latestCompletedCheck.id)}
+                >
+                  Review last completed check
+                </Button>
+              )
+            }
           />
         </Card>
         {historical && (
@@ -304,30 +293,34 @@ export default function SourceReviewPage() {
             }
           />
         )}
-        {selectedCheck?.status === 'failed' && (
-          <Alert
-            type="error"
-            showIcon
-            message="Monitoring check failed"
-            description={
-              <>
-                {selectedCheck.errorCode && (
-                  <div>{label(selectedCheck.errorCode)}</div>
-                )}
-                {latestCompletedCheck &&
-                  latestCompletedCheck.id !== selectedCheck.id && (
-                    <Button
-                      type="link"
-                      onClick={() => selectCheck(latestCompletedCheck.id)}
-                    >
-                      Review last completed check
-                    </Button>
-                  )}
-              </>
-            }
-          />
-        )}
         <TrackedFields review={review} inspect={setInspected} />
+        {review.checkTasks && (
+          <Card size="small" title="Tasks created by this check">
+            <List
+              dataSource={review.checkTasks.items}
+              locale={{ emptyText: 'No tasks were created by this check' }}
+              pagination={
+                review.checkTasks.total > review.checkTasks.limit
+                  ? {
+                      current: earlierPage,
+                      pageSize: review.checkTasks.limit,
+                      total: review.checkTasks.total,
+                      onChange: setEarlierPage,
+                    }
+                  : false
+              }
+              renderItem={(task) => (
+                <List.Item>
+                  <Link to={'/tasks/' + task.id}>
+                    {semanticText(task.title) || 'Review recorded evidence'} ·{' '}
+                    {sourceTitle(source)}
+                  </Link>
+                  <StatusTag status={task.status} />
+                </List.Item>
+              )}
+            />
+          </Card>
+        )}
         <Card
           title="Open tasks from earlier checks"
           size="small"
@@ -355,17 +348,30 @@ export default function SourceReviewPage() {
               <List.Item
                 actions={[
                   <Link key="open" to={`/tasks/${task.id}`}>
-                    Open task #{task.id}
+                    View related task
                   </Link>,
                 ]}
               >
                 <List.Item.Meta
-                  title={task.title ?? `Task #${task.id}`}
+                  title={
+                    (semanticText(task.title) || 'Review recorded evidence') +
+                    ' · ' +
+                    sourceTitle(source)
+                  }
                   description={
                     <Space wrap>
                       <Timestamp value={task.checkedAt} />
                       {task.snapshotId && (
-                        <span>Snapshot #{task.snapshotId}</span>
+                        <Link
+                          to={
+                            '/monitoring/sources/' +
+                            source.id +
+                            '?check=' +
+                            task.originCheckId
+                          }
+                        >
+                          View the earlier capture
+                        </Link>
                       )}
                       <StatusTag status={task.status} />
                     </Space>

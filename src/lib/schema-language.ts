@@ -4,6 +4,11 @@ import { FIELD_OPTIONS, FIELD_TYPES, type FieldOption } from './sema.ts'
 
 export const SCHEMA_LANGUAGE_ID = 'burbot'
 const OPTION_HELP: Record<FieldOption, string> = {
+  label: 'Business field name displayed in Studio.',
+  description: 'Additional business context for this field.',
+  min_items: 'Minimum number of collection items.',
+  max_items: 'Maximum number of collection items.',
+  unique_items: 'Require distinct collection values.',
   persistent_key:
     'Stable field identity. Keep it unchanged when renaming the field.',
   nullable: 'Accept null. Defaults to True. Primary keys require False.',
@@ -24,6 +29,11 @@ const OPTION_HELP: Record<FieldOption, string> = {
   scale: 'Decimal only. Fractional digits.',
 }
 const OPTION_VALUE: Record<FieldOption, string> = {
+  label: '"${1:Field name}"',
+  description: '"${1:Description}"',
+  min_items: '${1:0}',
+  max_items: '${1:20}',
+  unique_items: '${1|True,False|}',
   persistent_key: '"${1:stable_field_key}"',
   nullable: '${1|True,False|}',
   unique: '${1|True,False|}',
@@ -72,6 +82,11 @@ export function suggestedFieldOptions(
 ): FieldOption[] {
   return FIELD_OPTIONS.filter((option) => {
     if (used.has(option)) return false
+    if (
+      ['min_items', 'max_items', 'unique_items'].includes(option) &&
+      type !== 'List'
+    )
+      return false
     if (
       ['min_length', 'max_length', 'pattern'].includes(option) &&
       type !== 'String'

@@ -15,6 +15,7 @@ import {
   Sparkles,
 } from 'lucide-react'
 import type { BusinessModel } from '../api/models'
+import { semanticText, definitionName } from '../features/business/identity'
 import { business } from '../api/business'
 
 interface ModelsViewProps {
@@ -131,7 +132,7 @@ export function ModelsView({
     if (
       editing?.id == null ||
       !window.confirm(
-        `Delete model “${editing.name}”? The backend only permits deleting empty models.`,
+        `Delete model “${definitionName(editing, 'model')}”? The backend only permits deleting empty models.`,
       )
     )
       return
@@ -214,8 +215,8 @@ export function ModelsView({
               >
                 <Database size={15} />
                 <span>
-                  <strong>{model.name}</strong>
-                  <small>{model.key}</small>
+                  <strong>{definitionName(model, 'model')}</strong>
+                  <small>{semanticText(model.key, model.id)}</small>
                 </span>
               </button>
             ))
@@ -271,7 +272,7 @@ export function ModelsView({
               <option value="">New model</option>
               {models.map((model) => (
                 <option key={model.id} value={model.id!}>
-                  {model.name}
+                  {definitionName(model, 'model')}
                 </option>
               ))}
             </select>
@@ -285,7 +286,11 @@ export function ModelsView({
                 <Sparkles size={14} />
                 {editing ? 'MODEL SETTINGS' : 'NEW NAMESPACE'}
               </div>
-              <h1>{editing ? editing.name : 'Create a business model'}</h1>
+              <h1>
+                {editing
+                  ? definitionName(editing, 'model')
+                  : 'Create a business model'}
+              </h1>
               <p>
                 Start with a stable namespace. Entities, fields, relations, and
                 every future schema revision will live inside it.
@@ -341,17 +346,19 @@ export function ModelsView({
                   </small>
                 </label>
 
-                <label className="field-label" htmlFor="model-metadata">
-                  Metadata JSON
-                  <textarea
-                    id="model-metadata"
-                    value={metadata}
-                    onChange={(event) => setMetadata(event.target.value)}
-                    rows={3}
-                    disabled={isCreating}
-                  />
-                </label>
-
+                <details className="business-diagnostics">
+                  <summary>Technical settings</summary>
+                  <label className="field-label" htmlFor="model-metadata">
+                    Metadata JSON
+                    <textarea
+                      id="model-metadata"
+                      value={metadata}
+                      onChange={(event) => setMetadata(event.target.value)}
+                      rows={3}
+                      disabled={isCreating}
+                    />
+                  </label>
+                </details>
                 <label className="field-label" htmlFor="model-description">
                   Description <span className="optional-label">OPTIONAL</span>
                   <textarea

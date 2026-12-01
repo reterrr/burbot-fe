@@ -49,6 +49,27 @@ export function readInboxFilters(filters: CrudFilters = []): InboxFilters {
   for (const filter of filters) {
     if (!('field' in filter) || filter.operator !== 'eq') continue
     const { field, value } = filter
+    if (field === 'search' && typeof value === 'string')
+      values.search = value.trim() || undefined
+    if (
+      field === 'order' &&
+      ['source', 'reason', 'status', 'date'].includes(value)
+    )
+      values.order = value
+    if (field === 'queue' && value === 'completed') values.queue = value
+    if (
+      field === 'finding' &&
+      [
+        'INITIAL_EVIDENCE',
+        'CHANGED',
+        'UNCHANGED',
+        'MISSING',
+        'AMBIGUOUS',
+        'CONFLICT',
+        'EXTRACTION_FAILED',
+      ].includes(value)
+    )
+      values.finding = value
     if (field === 'status')
       values.status = inboxStatuses.find((item) => item === value)
     if (field === 'type') values.type = taskTypes.find((item) => item === value)

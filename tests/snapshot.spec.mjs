@@ -103,10 +103,7 @@ async function mockSourceReview(page) {
 }
 
 function openSnapshot(scope, snapshot = latest) {
-  return scope.getByRole('button', {
-    name: `Open snapshot #${snapshot.id}`,
-    exact: true,
-  })
+  return scope.locator(`[data-snapshot-id="${snapshot.id}"]`)
 }
 
 function opened(scope) {
@@ -441,7 +438,7 @@ test('Task Details and Evidence Review send the recorded selector context', asyn
       },
     ],
   }
-  await page.route('**/backend/tasks/100', (route) =>
+  await page.route('**/backend/tasks/100?display=true', (route) =>
     route.fulfill({ json: task }),
   )
   await page.route('**/backend/monitoring/reviews/100', (route) =>

@@ -1,33 +1,27 @@
-export interface ValueDisplay {
-  kind: string | null
-  rawValue: unknown
-  label?: string | null
-  target?: {
-    type: 'business_object' | 'source'
-    id: number
-    entityId?: number
-    entityName?: string | null
-  }
-  resolved?: boolean
+import type { Identity } from '../business/identity'
+
+// Older monitoring responses reported the reference name's time basis as a flag.
+export type ValueDisplay = import('../../api/models').BusinessValueDisplay & {
   labelIsCurrent?: boolean
-  itemKind?: string | null
-  items?: ValueDisplay[]
 }
 
 export interface BusinessField {
   id: number
   name: string | null
   persistentKey?: string | null
+  kind?: string | null
   type?: string | null
   referenceEntity?: { id: number; name: string | null } | null
 }
 
 export interface BusinessValueContext {
   businessField?: BusinessField | null
-  businessObject?: { id: number; name: string | null } | null
+  extractionIssues?: import('../tasks/api/review-contracts').ExtractionErrorCode[]
+  normalizedEvidence?: string | (string | null)[] | null
+  businessObject?: Identity | null
   businessObjectFieldId: number | null
   canonicalValueId: number | null
   canonicalValue: unknown
-  canonicalValueScope?: 'current'
+  canonicalValueScope?: 'current' | 'as_of'
   canonicalDisplay?: ValueDisplay | null
 }

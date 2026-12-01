@@ -7,15 +7,9 @@
 import type { SourceLocation } from './sourceLocation';
 import type { Type } from './type';
 
-export interface Field {
-  name: string;
-  /**
-     * @minLength 1
-     * @maxLength 150
-     */
-  persistent_key: string;
+export interface ValueTypeOutput {
   type: Type;
-  location: SourceLocation;
+  location?: SourceLocation | null;
   nullable?: boolean;
   unique?: boolean;
   index?: boolean;
@@ -34,4 +28,8 @@ export interface Field {
   reference?: string | null;
   enum_type?: string | null;
   enum_values?: (string | number)[] | null;
+  item?: ValueTypeOutput | null;
+  min_items?: number | null;
+  max_items?: number | null;
+  unique_items?: boolean;
 }

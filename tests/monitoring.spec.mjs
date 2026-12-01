@@ -292,7 +292,7 @@ test('Source review opens a historical selector lazily and links to Tasks', asyn
       },
     ],
   })
-  await page.route('**/backend/tasks/42', (route) =>
+  await page.route('**/backend/tasks/42?display=true', (route) =>
     route.fulfill({ json: task() }),
   )
   await page.route('**/backend/tasks/42/status', (route) => {
@@ -301,7 +301,7 @@ test('Source review opens a historical selector lazily and links to Tasks', asyn
     return route.fulfill({ json: task() })
   })
   await page.goto('/#/monitoring/sources/7')
-  await expect(page.getByRole('heading', { name: source.name })).toBeVisible()
+  await expect(page.getByRole('heading', { name: source.name,exact:true })).toBeVisible()
   await expect(
     page.getByRole('row').filter({ hasText: 'Recruitment status' }),
   ).toContainText('Unchanged')
@@ -334,7 +334,7 @@ test('Source review opens a historical selector lazily and links to Tasks', asyn
   await expect(
     diagnostics.getByText('0 matches · No element found'),
   ).toBeVisible()
-  await inspector.getByRole('link', { name: 'Open task #42' }).click()
+  await inspector.getByRole('link', { name: 'View related task' }).click()
   await expect(
     page.getByText('Monitoring review', { exact: true }),
   ).toBeVisible()
@@ -343,7 +343,7 @@ test('Source review opens a historical selector lazily and links to Tasks', asyn
     .getByRole('dialog')
     .getByRole('button', { name: 'Complete', exact: true })
     .click()
-  await expect(page.getByText('Task #42 · Completed')).toBeVisible()
+  await expect(page.getByText('Task status updated · Completed')).toBeVisible()
   await page
     .getByRole('link', { name: 'Open source review', exact: true })
     .click()
@@ -429,7 +429,7 @@ test.describe('Typed canonical values', () => {
     const sourceUrl = 'https://example.org/programme'
     const cases = [
       ['Projekt', project, projectName],
-      ['Missing project', missing, 'BusinessObject #999'],
+      ['Missing project', missing, 'Reference not configured'],
       [
         'Programme website',
         {
@@ -467,8 +467,9 @@ test.describe('Typed canonical values', () => {
       [
         'Unknown metadata',
         { kind: 'unknown', rawValue: { currency: 'PLN' } },
-        '{"currency":"PLN"}',
+        "currencyPLN",
       ],
+      ['Nested geography',{kind:'list',rawValue:[[291]],items:[{kind:'list',rawValue:[291],items:[project]}]},projectName],
       ['Explicit null', { kind: 'string', rawValue: null }, 'Null'],
       ['Title', { kind: 'string', rawValue: 'Plain title' }, 'Plain title'],
     ]
@@ -495,7 +496,7 @@ test.describe('Typed canonical values', () => {
       const row = page.getByRole('row').filter({
         has: page.getByRole('button', { name, exact: true }),
       })
-      await expect(row.getByRole('cell').nth(1)).toContainText(expected)
+      await expect(row.getByRole('cell').nth(2)).toContainText(expected)
     }
     await page.getByRole('button', { name: 'Projekt', exact: true }).click()
     const inspector = page.getByRole('dialog', { name: 'Projekt' })
@@ -506,7 +507,7 @@ test.describe('Typed canonical values', () => {
       inspector.getByText('Current name', { exact: false }),
     ).toBeVisible()
     await expect(
-      inspector.getByText('Regional Programme', { exact: true }),
+      inspector.getByRole('region', {name:'Current evidence'}).getByText('Regional Programme', { exact: true }),
     ).toBeVisible()
     await expect(
       inspector.getByText(
@@ -562,6 +563,6 @@ test('Failed checks stay distinct from the latest completed snapshot', async ({
   await expect(page.getByText(/Historical check from/)).toBeVisible()
   expect(selected.at(-1)).toBe(previous.id)
   await expect(
-    page.getByRole('button', { name: 'Open snapshot #15' }),
+    page.locator('[data-snapshot-id="15"]'),
   ).toBeVisible()
 })

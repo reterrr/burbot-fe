@@ -4,11 +4,11 @@
  * Burbot Business Driver
  * OpenAPI spec version: 0.1.0
  */
-import type { Schema } from './schema';
+import type { SchemaOutput } from './schemaOutput';
 import type { SeedObject } from './seedObject';
 
-export interface Program {
-  schema: Schema;
+export interface ProgramOutput {
+  schema: SchemaOutput;
   /** @maxItems 1000 */
   objects?: SeedObject[];
   seed_order?: string[];
